@@ -1,6 +1,6 @@
 <template>
   <titleBar ref="bar" :platform="platform" @menu="openMenu">
-    <img class="appLogo" :class="{ customLogo }" :src="brandLogo" alt="" />
+    <img v-if="!publicWeb || customLogo" class="appLogo" :class="{ customLogo }" :src="brandLogo" alt="" />
     <span class="appTitle">{{ brandName }}</span>
     <nav v-if="workspaceStore.openedProjects.length" ref="tabsElement" class="projectTabs" aria-label="已打开的项目">
       <button type="button" class="actionButton iconButton homeButton" :class="{ active: route.path === '/home' }" :aria-current="route.path === '/home' ? 'page' : undefined" aria-label="首页" title="首页" @click="openHome">

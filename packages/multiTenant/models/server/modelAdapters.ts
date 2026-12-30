@@ -40,11 +40,11 @@ export async function loadModelCloud(token: string, signal?: AbortSignal): Promi
   } catch (cause) {
     if (signal?.aborted) fail("请求已取消", 499);
     const status = (cause as { status?: number })?.status;
-    if (status === 401 || status === 403) fail("Toonflow 账号授权无效，请重新登录");
-    fail("同步 Toonflow 模型失败，请稍后重试", 502);
+    if (status === 401 || status === 403) fail("云端账号授权无效，请重新登录");
+    fail("同步云端模型失败，请稍后重试", 502);
   }
   const payload = cloudSchema.safeParse({ accountToken: token, ...parsed });
-  if (!payload.success) fail("平台 Toonflow 云端配置无效", 502);
+  if (!payload.success) fail("平台云端配置无效", 502);
   return JSON.parse(JSON.stringify(payload.data));
 }
 

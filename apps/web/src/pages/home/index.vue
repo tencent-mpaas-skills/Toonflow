@@ -5,7 +5,7 @@
     <aside id="homeSidebar" class="homeSidebar" aria-label="首页侧栏">
       <div class="sidebarHeader">
         <div class="sidebarBrand">
-          <el-image class="sidebarLogo" :class="{ customLogo }" :src="brandLogo" fit="contain" :alt="brandName" />
+          <el-image v-if="!publicWeb || customLogo" class="sidebarLogo" :class="{ customLogo }" :src="brandLogo" fit="contain" :alt="brandName" />
           <span class="brandName" :title="brandName">{{ brandName }}</span>
         </div>
         <button class="sidebarToggle" type="button" :aria-label="sidebarCollapsed ? '展开侧栏' : '收起侧栏'" :title="sidebarCollapsed ? '展开侧栏' : '收起侧栏'" :aria-expanded="!sidebarCollapsed" aria-controls="homeSidebar" @click="sidebarCollapsed = !sidebarCollapsed">

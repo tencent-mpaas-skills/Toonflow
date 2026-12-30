@@ -56,7 +56,7 @@ export function authorizeHost(req: Request) {
     const user = req.res?.locals.multiTenantUser as Identity | undefined;
     if (!user) fail("请先登录 Toonflow", 401);
     if (user.role !== "admin") fail("当前账号尚未开放此功能", 403);
-  } else if (!isLocalHostRequest(req)) fail("请在运行 Toonflow 的电脑上操作，或通过启动配置开启多租户", 403);
+  } else if (!isLocalHostRequest(req)) fail("请在站点主机上操作，或通过启动配置开启多租户", 403);
 }
 
 export async function readHost(req: Request) {

@@ -1,9 +1,9 @@
 <template>
   <div class="about">
     <div class="brand">
-      <div class="brandMark"><img class="brandLogo" :src="logoUrl" alt="Toonflow Logo" /></div>
+      <div class="brandMark"><img v-if="!publicWeb || customLogo" class="brandLogo" :class="{ customLogo }" :src="brandLogo" :alt="brandName" /></div>
       <div class="brandInfo">
-        <h3>Toonflow</h3>
+        <h3>{{ brandName }}</h3>
         <div class="brandMeta">
           <span v-if="currentVersion">v{{ currentVersion }}</span>
           <el-tag v-if="clientBuild?.channel || snapshot?.channel" type="info" size="small" round>{{ clientBuild?.channel || snapshot?.channel }}</el-tag>
@@ -91,7 +91,7 @@
       </div>
     </el-card>
 
-    <el-card class="infoCard" shadow="never">
+    <el-card v-if="!publicWeb" class="infoCard" shadow="never">
       <div class="cardHeader">
         <div class="cardLabel">
           <icon-shield-lock :size="20" aria-hidden="true" />
@@ -217,7 +217,6 @@
 import { translate, t } from "@toonflow/i18n/vue";
 
 import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref } from "vue";
-import { publicWeb } from "@/stores/multiTenant";
 import axios from "axios";
 import { ElMessage } from "element-plus";
 import { actualPlatform, isMobile, isLocalDesktop, isRemoteConnection } from "@/lib/platform";
@@ -234,7 +233,7 @@ import {
   IconBrandWechat,
   IconQrcode,
 } from "@tabler/icons-vue";
-import logoUrl from "@toonflow/assets/logo.svg";
+import { brandLogo, brandName, customLogo, publicWeb } from "@/stores/multiTenant";
 import type { Sponsor } from "@toonflow/contracts/channel";
 import http from "@/lib/http";
 import { saveSettings } from "@/stores/settings";
@@ -417,7 +416,7 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
         height: 42px;
         object-fit: contain;
 
-        .dark & {
+        .dark &:not(.customLogo) {
           filter: invert(1);
         }
       }

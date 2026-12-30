@@ -8,7 +8,7 @@ import { registerLanguage } from "@/lib/i18n";
 import { hasTenantModule, tenantProvider, tenantWeb } from "@/pages/multiTenant/modules";
 import moduleUnavailable from "@/pages/multiTenant/moduleUnavailable.vue";
 import type { Session } from "@/stores/multiTenant";
-import { applySite, brandLogo, brandName, cloudStorage, currentUser, customLogo, memberSession, publicWeb, site } from "@/stores/multiTenant";
+import { applySite, brandName, cloudStorage, currentUser, customLogo, memberSession, publicWeb, site } from "@/stores/multiTenant";
 
 function readSession() {
   return http<Session>({ method: "GET", url: "/api/multiTenant/session", headers: { "Accept-Language": locale.value } });
@@ -75,7 +75,7 @@ export async function initializeMultiTenant(): Promise<{ session: Session; app?:
   const failedImage = shallowRef("");
   function renderPage() {
     const maintenance = current.value.maintenance;
-    const shared = { request: http, logoUrl: brandLogo.value, siteName: brandName.value, customLogo: customLogo.value };
+    const shared = { request: http, logoUrl: customLogo.value ? site.value.logoUrl : "", siteName: brandName.value, customLogo: customLogo.value };
     if (session.user) {
       const page = tenantProvider("site.brand")?.web?.maintenance;
       return page ? h(page, { ...shared, message: maintenance?.message, endsAt: maintenance?.endsAt }) : h(moduleUnavailable);

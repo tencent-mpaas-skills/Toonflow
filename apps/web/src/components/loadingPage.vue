@@ -1,24 +1,32 @@
 <template>
   <teleport to="body">
     <div v-if="visible" class="loadingPage" role="status" aria-label="正在加载项目">
-      <div class="logoWrap" :class="{ drawn, filling }" aria-hidden="true">
-        <div class="logoOutline" @animationend="finishDrawing">
-          <div ref="logoElement" class="logoPulse" v-html="logoSvg" />
-        </div>
-        <img class="logoFill" :src="logoUrl" alt="" @animationend="finishFilling" />
+      <div class="logoWrap" :class="{ drawn, filling, siteLogo: !!siteLogo }" aria-hidden="true">
+        <template v-if="siteLogo">
+          <img class="logoFill" :src="siteLogo" alt="" @animationend="finishFilling" />
+        </template>
+        <template v-else>
+          <div class="logoOutline" @animationend="finishDrawing">
+            <div ref="logoElement" class="logoPulse" v-html="logoSvg" />
+          </div>
+          <img class="logoFill" :src="logoUrl" alt="" @animationend="finishFilling" />
+        </template>
       </div>
     </div>
   </teleport>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import logoRaw from "@toonflow/assets/logo.svg?raw";
 import logoUrl from "@toonflow/assets/logo.svg";
+import { brandLogo, customLogo, publicWeb } from "@/stores/multiTenant";
 
 const props = defineProps<{ active: boolean }>();
 const visible = defineModel<boolean>("visible", { default: false });
 const drawn = defineModel<boolean>("drawn", { default: false });
+// 多租户站点设置了自定义标识时，加载动画直接显示站点标识，不再描边内置 Logo。
+const siteLogo = computed(() => publicWeb.value && customLogo.value ? brandLogo.value : "");
 const logoDocument = new DOMParser().parseFromString(logoRaw, "image/svg+xml");
 // ACT: 仅拆分当前 Logo 的绝对 M 轮廓；相对路径需解析命令，填充始终复用原图。
 for (const [index, path] of [...logoDocument.querySelectorAll("path")].entries()) {
@@ -43,10 +51,10 @@ function updateMotionPreference(event: MediaQueryListEvent) {
 motionPreference.addEventListener("change", updateMotionPreference);
 onBeforeUnmount(() => motionPreference.removeEventListener("change", updateMotionPreference));
 
-watch([() => props.active, reducedMotion], ([active, reducedMotion]) => {
+watch([() => props.active, reducedMotion, siteLogo], ([active, reducedMotion]) => {
   if (active) {
     if (!visible.value) {
-      drawn.value = false;
+      drawn.value = !!siteLogo.value;
       visible.value = true;
     }
     filling.value = false;
@@ -98,8 +106,17 @@ function finishFilling() {
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
 
-    // 先沿轮廓投出黑色阴影再整体反相，暗色主题下即为亮色边缘辉光；描边与填充共用。
-    .dark & { filter: drop-shadow(0 0 3px rgb(0 0 0 / 60%)) invert(1); }
+    // 先沿轮廓投出黑色阴影再整体反相，暗色主题下即为亮色边缘辉光；描边与填充共用。站点标识按原样显示，不反色。
+    .dark &:not(.siteLogo) { filter: drop-shadow(0 0 3px rgb(0 0 0 / 60%)) invert(1); }
+
+    // 站点标识多为位图，无法描边：显示后直接呼吸闪烁，结束时淡入收尾。
+    &.siteLogo .logoFill {
+      opacity: 1;
+      object-fit: contain;
+      animation: logoPulse 0.9s ease-in-out infinite;
+
+      @media (prefers-reduced-motion: reduce) { animation: none; }
+    }
 
     .logoOutline {
       width: 100%;

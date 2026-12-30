@@ -19,7 +19,7 @@
         :version="updateBoxBuild.version"
         :buildCode="updateBoxBuild.hash"
         @dismiss="rememberUpdateBox" />
-      <el-dialog v-if="installFailure" v-model="installFailureVisible" title="更新未成功" width="min(520px, 92vw)" alignCenter appendToBody :closeOnClickModal="false">
+      <el-dialog v-if="!publicWeb && installFailure" v-model="installFailureVisible" title="更新未成功" width="min(520px, 92vw)" alignCenter appendToBody :closeOnClickModal="false">
         <div v-if="installFailure" class="installFailureContent">
           <p class="failureMessage">{{ installFailure.message }}</p>
           <dl class="failureVersions">

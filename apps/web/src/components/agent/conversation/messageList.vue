@@ -5,7 +5,10 @@
         <template #content>
           <section class="welcomeMessage" aria-label="开始新对话">
             <div class="welcomeHeader">
-              <span class="welcomeIcon" aria-hidden="true"><span class="welcomeLogo" :style="{ maskImage: `url(${logoUrl})` }" /></span>
+              <span class="welcomeIcon" aria-hidden="true">
+                <img v-if="customLogo" class="welcomeLogo" :src="brandLogo" alt="" />
+                <span v-else class="welcomeLogo" :style="{ maskImage: `url(${logoUrl})` }" />
+              </span>
               <div>
                 <p class="welcomeLabel">你好，我是 {{ brandName }} 助手</p>
                 <h3>从一个想法开始</h3>
@@ -98,7 +101,7 @@ import type { AgentToolCall } from "@toonflow/contracts/agent/types";
 import chatItem from "@tdesign-vue-next/chat/es/chat-item";
 import chatReasoning from "@tdesign-vue-next/chat/es/chat-reasoning";
 import messageMarkdown from "@/components/messageMarkdown.vue";
-import { brandName } from "@/stores/multiTenant";
+import { brandLogo, brandName, customLogo } from "@/stores/multiTenant";
 import attachmentList from "../attachmentList.vue";
 import mentionContent from "../mentionContent.vue";
 import { mentionPlainText } from "../mentionText";
@@ -282,14 +285,17 @@ const welcomeSuggestions = [
           background: var(--el-color-primary-light-9);
           color: var(--el-color-primary);
 
-          .welcomeLogo {
-            width: 28px;
-            height: 28px;
-            background: currentColor;
-            mask-size: contain;
-            mask-position: center;
-            mask-repeat: no-repeat;
-          }
+           .welcomeLogo {
+             width: 28px;
+             height: 28px;
+             background: currentColor;
+             mask-size: contain;
+             mask-position: center;
+             mask-repeat: no-repeat;
+           }
+
+           // 站点自定义标识是位图，按原样显示，不套用单色遮罩。
+           img.welcomeLogo { object-fit: contain; background: none; }
         }
 
         .welcomeLabel { margin: 0 0 4px; font-size: 12px; color: var(--el-text-color-secondary); }

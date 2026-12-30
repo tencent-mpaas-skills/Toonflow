@@ -77,7 +77,7 @@
   "已设置为单机模式，重新启动后生效": "Set to standalone mode. It takes effect after a restart",
   "用于登录页、侧栏、浏览器标签和首页点阵背景。建议使用透明底 PNG，也支持 JPEG、WebP，不超过 512KB。": "Used for login pages, sidebars, browser tabs, and home page dot-mapped backgrounds. Recommended use transparent background PNG I support it. JPEG WebP, no more than 512 KB.",
   "运行模式": "Run mode",
-  "在登录页右侧居中裁切显示，窄屏自动隐藏。留空时显示默认胶片。支持 PNG、JPEG、WebP，不超过 5MB。": "Centered cropped display on the right side of the login page, narrow screen automatically hidden. Default movie displayed when left blank. Support PNG 、 JPEG WebP, no more than 5 MB.",
+  "在登录页右侧按图片原始比例自适应显示，不裁切，窄屏自动隐藏。留空时显示默认胶片。支持 PNG、JPEG、WebP，不超过 5MB。": "Displayed on the right side of the login page at its original aspect ratio without cropping, hidden on narrow screens. Default film shown when left blank. Supports PNG, JPEG, WebP up to 5 MB.",
   "暂无操作日志": "No operation logs",
   "站点标识": "Site logo",
   "站点名称": "Site name",

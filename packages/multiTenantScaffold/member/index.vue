@@ -4,7 +4,7 @@
       <header class="authHeader">
         <h1 id="authTitle">
           <span v-if="logoUrl" class="authLogo"><img :class="{ customLogo }" :src="logoUrl" alt="" /></span>
-          <span class="brandName">{{ siteName || "Toonflow" }}</span>
+          <span class="brandName">{{ siteName || translate("站点") }}</span>
         </h1>
         <el-segmented v-if="registrationEnabled" class="authTabs" :modelValue="mode" :options="authOptions" :disabled="busy"
           :ariaLabel="translate('登录或注册')" block @update:modelValue="switchMode" />
@@ -274,6 +274,31 @@ onBeforeUnmount(() => {
         width: 100%;
         height: 100%;
         object-fit: cover;
+      }
+
+      // 自定义登录图按原始尺寸与比例适配，完整显示不裁切；默认胶片仍铺满栏位。
+      &:has(> img) {
+        display: grid;
+        place-items: center;
+        justify-self: center;
+        align-self: center;
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        margin: auto;
+        background: none;
+        outline: none;
+
+        :slotted(img) {
+          position: static;
+          inset: auto;
+          display: block;
+          width: auto;
+          height: auto;
+          max-width: 100%;
+          max-height: calc(100svh - clamp(24px, 3vw, 48px));
+          object-fit: contain;
+        }
       }
     }
   }

@@ -33,7 +33,7 @@
         <div class="settingRow stackedRow">
           <div class="settingInfo">
             <span id="siteLoginImageLabel" class="rowTitle">{{ translate("登录页图片") }}</span>
-            <p class="description">{{ translate("在登录页右侧居中裁切显示，窄屏自动隐藏。留空时显示默认胶片。支持 PNG、JPEG、WebP，不超过 5MB。") }}</p>
+            <p class="description">{{ translate("在登录页右侧按图片原始比例自适应显示，不裁切，窄屏自动隐藏。留空时显示默认胶片。支持 PNG、JPEG、WebP，不超过 5MB。") }}</p>
           </div>
           <div class="loginImageField">
             <div class="loginPreview">

@@ -15,6 +15,7 @@ import { platformModels } from "@/utils/ai/platformModels";
 import type { EmptyModelReporter, MediaUpstream, PlatformTarget } from "@/utils/ai/platformModels";
 import { isEnabled } from "@/utils/multiTenant/mode";
 import type { TaskLog } from "@/utils/media/taskLog";
+import { saveTtsVoice, voiceNameFromPath } from "@/utils/media/voices";
 
 const maxMediaSize = 100 * 1024 * 1024;
 export type MediaGenerationCheckpoint = {
@@ -25,6 +26,10 @@ export type MediaGenerationCheckpoint = {
   assets?: Extract<MediaAsset, { type: "url" }>[];
   assetCount?: number;
   files?: (GeneratedMedia & { index: number; hash: string })[];
+  /** 供应商在语音合成时用参考音频复刻出的音色 ID 与来源名称，用于保存到音色素材。 */
+  voiceId?: string;
+  voiceName?: string;
+  voiceSaved?: boolean;
 };
 
 type MediaGenerationTask = {
@@ -302,33 +307,54 @@ export async function generateMedia(
 
 async function executeMedia(
   cwd: string,
-  mediaType: "image" | "video" | "audio",
+  mediaType: MediaRequestType,
   request: MediaGenerationRequest,
   signal: AbortSignal | undefined,
   task: MediaGenerationTask | undefined,
   markSubmitted: () => void,
 ): Promise<GeneratedMedia[]> {
   signal?.throwIfAborted();
-  if (!request.prompt.trim()) invalid("请输入生成提示词");
+  if (!request.prompt.trim() && mediaType !== "audio") invalid("请输入生成提示词");
   const modelRouteCipher = task?.modelRouteCipher;
   const directory = await realpath(cwd);
   const outputDirectory = request.outputDirectory ?? "assets/generated";
   await resolveWorkspacePath(directory, outputDirectory, true);
   const checkpoint = task?.checkpoint;
   const saved = new Map<number, GeneratedMedia>();
+  let pendingVoiceId = checkpoint?.voiceId ?? "";
+  let pendingVoiceName = checkpoint?.voiceName ?? "";
+  let voiceSaved = checkpoint?.voiceSaved === true;
+  const persistGeneratedVoice = async (bytes: Uint8Array, mimeType: string) => {
+    if (mediaType !== "audio" || !pendingVoiceId || voiceSaved) return;
+    try {
+      await saveTtsVoice(directory, { voiceId: pendingVoiceId, name: pendingVoiceName || undefined, bytes, mimeType, ownerUserId: task?.ownerUserId });
+      voiceSaved = true;
+      await task?.save({ voiceSaved: true });
+    } catch (error) {
+      console.warn("保存合成音色到音色素材失败", error);
+    }
+  };
   for (const file of checkpoint?.files ?? []) {
-    const expected = join(outputDirectory, `${mediaType}${task!.taskId.replaceAll("-", "")}${file.index}.${mediaExtensions[file.mimeType]}`).replace(/\\/g, "/");
-    if (file.path !== expected || file.mediaType !== mediaType) invalid("任务结果文件记录与原生成请求不匹配");
+    const expected = join(outputDirectory, `${file.mediaType}${task!.taskId.replaceAll("-", "")}${file.index}.${mediaExtensions[file.mimeType]}`).replace(/\\/g, "/");
+    if (file.path !== expected || !acceptsMediaType(mediaType, file.mediaType)) invalid("任务结果文件记录与原生成请求不匹配");
     const { path } = await resolveWorkspacePath(directory, file.path);
     try {
       const info = await stat(path);
       if (!info.isFile() || info.size > maxMediaSize) invalid("任务结果文件已被修改，不能覆盖");
       const bytes = await readFile(path, { signal });
       if (createHash("sha256").update(bytes).digest("hex") !== file.hash) invalid("任务结果文件已被修改，不能覆盖");
-      saved.set(file.index, { path: file.path, mimeType: file.mimeType, mediaType });
+      const voiceId = file.voiceId ?? (pendingVoiceId || undefined);
+      saved.set(file.index, { path: file.path, mimeType: file.mimeType, mediaType: file.mediaType, ...(voiceId ? { voiceId } : {}) });
     } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   }
   if (checkpoint?.assetCount && saved.size === checkpoint.assetCount && [...saved.keys()].every(index => index >= 0 && index < checkpoint.assetCount!)) {
+    if (mediaType === "audio" && pendingVoiceId && !voiceSaved && saved.has(0)) {
+      try {
+        const first = saved.get(0)!;
+        const { path } = await resolveWorkspacePath(directory, first.path);
+        await persistGeneratedVoice(await readFile(path, { signal }), first.mimeType);
+      } catch (error) { console.warn("保存合成音色到音色素材失败", error); }
+    }
     return Array.from({ length: checkpoint.assetCount }, (_, index) => saved.get(index)!);
   }
   let finish = () => {};
@@ -376,6 +402,11 @@ async function executeMedia(
     }
     log?.enter("prepare");
     const { type, ...parameters } = await prepareRequest(directory, mediaType, upstreamRequest, readReference, signal);
+    if (mediaType === "audio" || mediaType === "tool") {
+      const audios = (parameters as { audios?: { name?: unknown }[] }).audios;
+      const sourceName = audios?.[0]?.name;
+      if (typeof sourceName === "string" && sourceName.trim()) submittedVoiceName = voiceNameFromPath(sourceName);
+    }
     signal?.throwIfAborted();
     requireGenerationMode(task);
     // 任务已登记为执行中（移入回收站前的检查从这时起能看到它），真正请求上游前再核对一次项目，补上“接口已核对项目、任务还没登记”那段空隙。
@@ -399,7 +430,10 @@ async function executeMedia(
     let lastError: unknown;
     const recordFailure = async (key: string | undefined, cause: unknown) => {
       lastError = cause;
-      await task!.save({ attempted: [...new Set([...checkpoint?.attempted ?? [], ...key ? [key] : []])], target: undefined, providerData: undefined, assets: undefined, assetCount: undefined });
+      pendingVoiceId = "";
+      pendingVoiceName = "";
+      voiceSaved = false;
+      await task!.save({ attempted: [...new Set([...checkpoint?.attempted ?? [], ...key ? [key] : []])], target: undefined, providerData: undefined, assets: undefined, assetCount: undefined, voiceId: undefined, voiceName: undefined, voiceSaved: undefined });
     };
     if (checkpoint?.target && !(task!.resume && checkpoint.providerData)) invalid("该任务没有可恢复的供应商凭据，不能重新提交生成");
     if (task!.resume && checkpoint?.providerData) {
@@ -451,14 +485,31 @@ async function executeMedia(
     else assets = task?.resume ? await resumeAssets() : await submit();
     if (!Array.isArray(assets) || !assets.length) invalid("供应商未返回生成结果");
     if (checkpoint?.assetCount !== undefined && checkpoint.assetCount !== assets.length) invalid("恢复任务的结果数量发生变化");
+    if (mediaType === "audio" || mediaType === "tool") {
+      const candidate = (assets[0] as (MediaAsset & { voiceId?: unknown }) | undefined)?.voiceId;
+      const voiceId = typeof candidate === "string" ? candidate.trim() : "";
+      if (voiceId && voiceId.length <= 256) {
+        pendingVoiceId = voiceId;
+        if (submittedVoiceName) pendingVoiceName = submittedVoiceName;
+        else if (!pendingVoiceName) pendingVoiceName = voiceNameFromPath(undefined);
+      }
+    }
     log?.enter("saving");
     // ACT: 只持久化下载地址；二进制直接落盘，避免把大媒体复制进任务 JSON。未落盘部分由 resumeTask 重新取回。
-    await task?.save({ assetCount: assets.length, assets: resumableAssets(assets, mediaType) });
+    await task?.save({ assetCount: assets.length, assets: resumableAssets(assets, mediaType), ...((mediaType === "audio" || mediaType === "tool") && pendingVoiceId ? { voiceId: pendingVoiceId, voiceName: pendingVoiceName || undefined } : {}) });
     let refreshed = false;
     for (let index = 0; index < assets.length; index++) {
       signal?.throwIfAborted();
       const existing = saved.get(index);
-      if (existing) { result.push(existing); continue; }
+      if (existing) {
+        if (index === 0) {
+          try {
+            const { path } = await resolveWorkspacePath(directory, existing.path);
+            await persistGeneratedVoice(await readFile(path, { signal }), existing.mimeType);
+          } catch (error) { console.warn("保存合成音色到音色素材失败", error); }
+        }
+        result.push(existing); continue;
+      }
       let content: Awaited<ReturnType<typeof assetBytes>>;
       try { content = await assetBytes(assets[index]!, mediaType, signal); }
       catch (cause) {
@@ -490,6 +541,7 @@ async function executeMedia(
         }, task?.ownerUserId);
         written.push(path);
         result.push(outputFile);
+        if (index === 0) await persistGeneratedVoice(bytes, mimeType);
       } finally { release(); }
     }
     signal?.throwIfAborted();

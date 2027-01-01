@@ -10,6 +10,7 @@ export type NodeValueMap = {
   VIDEO: NodeMediaValue;
   AUDIO: NodeMediaValue;
   FILE: NodeMediaValue;
+  VOICE: string;
 };
 
 export type NodeOutput = {
@@ -27,6 +28,7 @@ export function isNodeOutput(output: unknown): output is NodeOutput {
     case "BOOLEAN": return typeof value === "boolean";
     case "INT": return typeof value === "number" && Number.isSafeInteger(value);
     case "FLOAT": return typeof value === "number" && Number.isFinite(value);
+    case "VOICE": return typeof value === "string" && value.trim().length > 0 && value.length <= 256;
     case "IMAGE":
     case "MASK":
     case "VIDEO":

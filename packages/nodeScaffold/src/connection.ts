@@ -2,7 +2,7 @@ import type { ValidConnectionFunc } from "@vue-flow/core";
 import { isNodeOutput, type NodeOutputs } from "./values";
 
 export type NodeDataType = "STRING" | "INT" | "FLOAT" | "BOOLEAN" | "IMAGE" | "MASK" | "LATENT"
-  | "AUDIO" | "VIDEO" | "FILE" | "MODEL" | "CLIP" | "VAE" | "CONDITIONING" | "*" | (string & {});
+  | "AUDIO" | "VIDEO" | "VOICE" | "FILE" | "MODEL" | "CLIP" | "VAE" | "CONDITIONING" | "*" | (string & {});
 
 export type NodeHandle = {
   id: string;
@@ -27,7 +27,7 @@ export type NodeData = {
 export function getAssetOutputs(data: NodeData) {
   return (Array.isArray(data.handles) ? data.handles : []).flatMap(handle => {
     const output = data.outputs?.[handle?.id];
-    if (handle?.type !== "source" || !isNodeOutput(output) || (output.dataType === "STRING" && !output.value.trim())) return [];
+    if (handle?.type !== "source" || output?.dataType === "VOICE" || !isNodeOutput(output) || (output.dataType === "STRING" && !output.value.trim())) return [];
     return [{ label: handle.label ?? handle.id, output }];
   });
 }

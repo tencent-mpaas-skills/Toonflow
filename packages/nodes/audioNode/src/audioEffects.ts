@@ -9,7 +9,7 @@ function control(key: string, label: string, value: number, min: number, max: nu
   return { key, label, value, min, max, step, type: "number" };
 }
 
-export const audioGroups = markMessages({ timeline: "音频剪辑", voice: "人声与字幕", repair: "降噪", mix: "音量与配乐", tone: "变声与音效" });
+export const audioGroups = markMessages({ timeline: "音频剪辑", voice: "人声与字幕", repair: "降噪", mix: "音量与配乐", tone: "变声与音效", clone: "WAND 声音复刻" });
 const { timeline, voice, repair, mix, tone } = audioGroups;
 export const clipTool: MediaTool = { id: "audioClip", label: "剪辑音频", group: timeline,
   fields: [{ type: "text", key: "segments", label: "保留片段", value: "" }] };

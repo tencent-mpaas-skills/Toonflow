@@ -12,9 +12,10 @@ import { z } from "zod";
 import type { ToolDefinition, ToolPlugin } from "@toonflow/tools-scaffold/runtime";
 
 const configSchema = z.object({
-  provider: z.enum(["duckduckgo", "deepseek", "tavily"]).default("duckduckgo"),
+  provider: z.enum(["duckduckgo", "deepseek", "tavily", "tokenhub"]).default("duckduckgo"),
   apiKey: z.string().trim().max(4096).default(""),
   tavilyApiKey: z.string().trim().max(4096).default(""),
+  tokenhubApiKey: z.string().trim().max(4096).default(""),
   maxResults: z.number().int().min(1).max(20).default(8),
   timeoutMs: z.number().int().min(1000).max(60000).default(30000),
 }).strict();
@@ -22,12 +23,35 @@ const searchSchema = z.object({ query: z.string().trim().min(1).max(500) }).stri
 const tavilyResultSchema = z.object({
   results: z.array(z.object({ url: z.url(), title: z.string(), content: z.string(), published_date: z.string().optional() })),
 });
+const tokenhubResultSchema = z.object({
+  results: z.array(z.object({
+    url: z.url(),
+    title: z.string().optional(),
+    snippet: z.string().optional(),
+    summary: z.string().optional(),
+    content: z.string().optional(),
+    date: z.string().nullable().optional(),
+  })),
+});
+
+function tokenhubErrorDetail(value: unknown): string {
+  if (!value || typeof value !== "object") return "";
+  const error = (value as { error?: unknown }).error;
+  if (!error || typeof error !== "object") return "";
+  const record = error as Record<string, unknown>;
+  for (const key of ["message_zh", "message", "msg"]) {
+    const item = record[key];
+    if (typeof item === "string" && item.trim()) return item.trim();
+  }
+  return "";
+}
 
 const plugin: ToolPlugin = {
   validateConfig(config) {
     const parsed = configSchema.parse(config);
     if (parsed.provider === "deepseek" && !parsed.apiKey) throw new Error("请输入官方 DeepSeek API Key");
     if (parsed.provider === "tavily" && !parsed.tavilyApiKey) throw new Error("请输入 Tavily API Key");
+    if (parsed.provider === "tokenhub" && !parsed.tokenhubApiKey) throw new Error("请输入 TokenHub API Key");
     return parsed;
   },
   createTools(context) {
@@ -64,7 +88,7 @@ const plugin: ToolPlugin = {
           } catch (error) {
             signal?.throwIfAborted();
             const message = error instanceof Error ? error.message : String(error);
-            throw new Error(`DuckDuckGo 搜索${timeout.aborted ? "超时" : "失败"}。可稍后重试，或前往「设置 → 插件市场 → 已安装 → 联网搜索 → 配置」，将搜索服务切换为 DeepSeek（填写官方 API Key）或 Tavily（填写 Tavily API Key）。\n原因：${message}`, { cause: error });
+            throw new Error(`DuckDuckGo 搜索${timeout.aborted ? "超时" : "失败"}。可稍后重试，或前往「设置 → 插件市场 → 已安装 → 联网搜索 → 配置」，将搜索服务切换为 DeepSeek（填写官方 API Key）、Tavily（填写 Tavily API Key）或 TokenHub（填写 TokenHub API Key）。\n原因：${message}`, { cause: error });
           } finally {
             requestSignal.removeEventListener("abort", onAbort);
           }
@@ -76,7 +100,7 @@ const plugin: ToolPlugin = {
             apiVersion: DEEPSEEK_DEFAULT_API_VERSION, maxTokens: DEEPSEEK_DEFAULT_MAX_TOKENS, maxUses: DEEPSEEK_DEFAULT_MAX_USES,
           }));
           result = await provider.search({ query }, requestSignal);
-        } else {
+        } else if (config.provider === "tavily") {
           if (!config.tavilyApiKey) throw new Error("联网搜索需要 Tavily API Key，请在联网搜索的工具配置中填写");
           const response = await fetch("https://api.tavily.com/search", {
             method: "POST",
@@ -93,6 +117,32 @@ const plugin: ToolPlugin = {
           if (!parsed.success) throw new Error("Tavily 返回的搜索结果格式无效");
           result = {
             sources: parsed.data.results.map(item => ({ url: item.url, title: item.title, snippet: item.content, ...(item.published_date ? { publishedAt: item.published_date } : {}) })),
+            truncated: false,
+          };
+        } else {
+          if (!config.tokenhubApiKey) throw new Error("联网搜索需要 TokenHub API Key，请在联网搜索的工具配置中填写");
+          const response = await fetch("https://tokenhub.tencentmaas.com/v1/tools/search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.tokenhubApiKey}` },
+            body: JSON.stringify({ query, count: config.maxResults, need_content: false }),
+            redirect: "error",
+            signal: requestSignal,
+          });
+          if (!response.ok) {
+            const payload = await response.json().catch(() => null);
+            await response.body?.cancel().catch(() => {});
+            const detail = tokenhubErrorDetail(payload);
+            throw new Error(`TokenHub 搜索失败（HTTP ${response.status}）${detail ? `：${detail}` : ""}，请检查密钥、插件开通状态或稍后重试`);
+          }
+          const parsed = tokenhubResultSchema.safeParse(await response.json());
+          if (!parsed.success) throw new Error("TokenHub 返回的搜索结果格式无效");
+          result = {
+            sources: parsed.data.results.map(item => ({
+              url: item.url,
+              title: item.title ?? "",
+              snippet: item.summary || item.snippet || item.content || "",
+              ...(item.date ? { publishedAt: item.date } : {}),
+            })),
             truncated: false,
           };
         }

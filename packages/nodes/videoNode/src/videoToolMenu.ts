@@ -1,5 +1,5 @@
 import type { MediaTool } from "@toonflow/node-shared/mediaTools";
-import { IconArrowsDiagonal, IconArrowsExchange, IconArrowsJoin, IconBlur, IconBrightnessHalf, IconCameraCheck, IconClockEdit, IconColorFilter, IconColorPicker, IconCrop, IconEraser, IconFocus2, IconGauge, IconLayoutColumns, IconMicrophone, IconMovie, IconMusicPlus, IconPhoto, IconPhotoPlus, IconPictureInPicture, IconPlayerPause, IconPlayerTrackPrev, IconRepeat, IconRotateClockwise2, IconScissors, IconSubtitles, IconTypography, IconVolume, IconVolumeOff, IconWand, IconWaveSine } from "@tabler/icons-vue";
+import { IconArrowsDiagonal, IconArrowsExchange, IconArrowsJoin, IconBlur, IconBrightnessHalf, IconCameraCheck, IconClockEdit, IconColorFilter, IconColorPicker, IconCrop, IconEraser, IconFocus2, IconGauge, IconLanguage, IconLayoutColumns, IconMicrophone, IconMovie, IconMusicPlus, IconPhoto, IconPhotoPlus, IconPictureInPicture, IconPlayerPause, IconPlayerTrackPrev, IconRepeat, IconRotateClockwise2, IconScissors, IconSubtitles, IconTypography, IconVolume, IconVolumeOff, IconWand, IconWaveSine } from "@tabler/icons-vue";
 import videoTimeEditor from "./components/videoTimeEditor.vue";
 import videoCadenceEditor from "./components/videoCadenceEditor.vue";
 import videoBoomerangEditor from "./components/videoBoomerangEditor.vue";
@@ -12,6 +12,7 @@ import videoSubtitleEditor from "./components/videoSubtitleEditor.vue";
 import videoSyncEditor from "./components/videoSyncEditor.vue";
 import productionTimeEditor from "./components/productionTimeEditor.vue";
 import subtitleAlignEditor from "./components/subtitleAlignEditor.vue";
+import wandDubbingEditor from "./components/wandDubbingEditor.vue";
 
 // 菜单只在节点加载，参数定义与处理逻辑也供服务端使用。
 const controls: Record<string, Pick<MediaTool, "icon" | "editor">> = {
@@ -55,6 +56,7 @@ const controls: Record<string, Pick<MediaTool, "icon" | "editor">> = {
   "cleanBackground": { icon: IconFocus2 },
   "deflicker": { icon: IconWand, editor: productionTimeEditor },
   "alignSubtitleTiming": { icon: IconClockEdit, editor: subtitleAlignEditor },
+  "wandDubbing": { icon: IconLanguage, editor: wandDubbingEditor },
 };
 
 export function withControls(tool: MediaTool): MediaTool {

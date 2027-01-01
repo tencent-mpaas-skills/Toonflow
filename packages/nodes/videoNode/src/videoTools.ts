@@ -7,6 +7,7 @@ import { prepareJob, type VideoToolContext } from "./videoToolJob";
 import { renderText } from "./videoText";
 import { runPicture } from "./videoPicture";
 import { withControls } from "./videoToolMenu";
+import { wandDubbingTools } from "./videoWandDubbing";
 
 const videoProcessingTools = processingTools.filter(tool => !tool.sourceMimeTypes || tool.sourceMimeTypes.includes("video/*"));
 export const audioSourceTools = processingTools.filter(tool => tool.sourceMimeTypes?.includes("audio/*")).map(withControls);
@@ -25,7 +26,7 @@ const menuOrder = new Map([
   "add-subtitles", "readSubtitles", "restoreSubtitles", "cleanPlate", "alignSubtitleTiming",
   "change-volume", "add-audio-to-video", "audio-video-sync", "video-voice-changer",
 ].map((id, index) => [id, index]));
-export const videoTools: MediaTool[] = [...videoProcessingTools, ...modelVideoTools].map(withControls)
+export const videoTools: MediaTool[] = [...videoProcessingTools, ...modelVideoTools, ...wandDubbingTools].map(withControls)
   .sort((a, b) => (menuOrder.get(a.id) ?? menuOrder.size) - (menuOrder.get(b.id) ?? menuOrder.size));
 
 export async function runVideoTool(toolId: string, context: MediaToolContext): Promise<MediaToolResult[]> {

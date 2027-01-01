@@ -72,7 +72,7 @@
       </div>
     </div>
   </el-dialog>
-  <mediaToolDialog ref="toolDialog" :file="file" :src="src" :disabled="disabled || processing || creatingAnalysis" :run="runVideoTool" />
+  <mediaToolDialog ref="toolDialog" :file="file" :src="src" :disabled="disabled || processing || creatingAnalysis" :run="runMediaTool" />
 </template>
 
 <script setup lang="ts">
@@ -87,14 +87,16 @@ import { getPlatformName } from "@toonflow/node-shared/groupNodeModels";
 import { runMediaJob } from "@toonflow/node-shared/mediaModelJob";
 import { processVideo } from "../videoProcessing";
 import mediaToolDialog from "@toonflow/node-shared/mediaToolDialog";
-import type { MediaToolSelection } from "@toonflow/node-shared/mediaTools";
+import type { MediaToolContext, MediaToolResult, MediaToolRunner, MediaToolSelection } from "@toonflow/node-shared/mediaTools";
 import { videoTools, runVideoTool } from "../videoTools";
+import { findNodeModel, getNodeModelIdentity, useNodeAi } from "@toonflow/nodes-scaffold/nodeAi";
 
 const props = defineProps<{ file?: NodeMediaValue; src: string; disabled?: boolean }>();
 const { node } = useNode();
 const { addNodes, addEdges, removeNodes, findNode, getNodes, nodeTypes, removeSelectedElements, addSelectedNodes, nodesSelectionActive, fitView, setCenter } = useVueFlow();
 const files = useNodeFiles();
 const getDirectory = inject<() => string>("workspaceDirectory", () => "");
+const ai = useNodeAi();
 const loadFfmpeg = useNodeFfmpeg();
 const nodeEvent = useNodeEvent();
 const getCanvas = inject<(() => { id: string } | undefined) | undefined>("canvas", undefined);
@@ -221,6 +223,42 @@ async function createVideoChild(retake = false) {
     creatingAnalysis.value = false;
   }
 }
+
+function parseOther(raw: string | number | undefined): Record<string, unknown> {
+  if (typeof raw !== "string" || !raw.trim()) return {};
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid");
+    return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== "" && item !== null && item !== undefined));
+  } catch {
+    throw new Error("模型参数格式无效，请重新打开面板检查");
+  }
+}
+
+async function runWandDubbing(context: MediaToolContext): Promise<MediaToolResult[]> {
+  const values = context.values;
+  const modelKey = typeof values.model === "string" ? values.model : "";
+  if (!modelKey) throw new Error("请选择配音模型");
+  if (!context.source.url || !/^video\//i.test(context.source.mimeType)) throw new Error("请选择视频素材");
+  const items = await ai.getMediaModels(context.signal);
+  const choice = findNodeModel(items, modelKey);
+  if (!choice || choice.type !== "tool") throw new Error("所选模型不存在或不是工具模型，请重新选择");
+  const other = parseOther(values.other);
+  const results = await ai.generateTool({
+    ...getNodeModelIdentity(choice),
+    directory: context.directory,
+    outputDirectory: context.outputDirectory,
+    prompt: "WAND AI 配音",
+    videos: [{ path: context.source.url, mimeType: context.source.mimeType }],
+    other,
+  }, context.signal);
+  return results.map(item => ({ path: item.path, mimeType: item.mimeType, label: "配音视频" }));
+}
+
+const runMediaTool: MediaToolRunner = (id, context) => {
+  if (id === "wandDubbing") return runWandDubbing(context);
+  return runVideoTool(id, context);
+};
 
 function openTool(choice: MediaToolSelection) {
   if (toolProcessing.value || creatingAnalysis.value || props.disabled || !props.file) return;

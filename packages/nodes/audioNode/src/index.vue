@@ -9,19 +9,17 @@
     :fullscreenVisible="false"
     style="width: 360px">
     <template #topActions>
-      <el-button :icon="IconTextRecognition" :loading="transcribing" :disabled="!outputFile || uploading || actions?.processing" text title="语音转文字" aria-label="语音转文字" @click.stop="transcribe">语音转文字</el-button>
-      <el-button v-if="transcribing" :icon="IconPlayerStopFilled" text title="取消转文字" aria-label="取消转文字" @click.stop="cancelTranscription">取消</el-button>
-      <el-button :icon="IconScissors" :disabled="!previewUrl || uploading || transcribing || actions?.processing" text title="剪辑音频" aria-label="剪辑音频" @click.stop="actions?.open('audioClip', $event)">剪辑音频</el-button>
-      <el-button :icon="IconGauge" :disabled="!previewUrl || uploading || transcribing || actions?.processing" text title="调整播放速度" aria-label="调整播放速度" @click.stop="actions?.open('audioSpeed', $event)">调整播放速度</el-button>
+      <el-button :icon="IconScissors" :disabled="!previewUrl || uploading || actions?.processing" text title="剪辑音频" aria-label="剪辑音频" @click.stop="actions?.open('audioClip', $event)">剪辑音频</el-button>
+      <el-button :icon="IconGauge" :disabled="!previewUrl || uploading || actions?.processing" text title="调整播放速度" aria-label="调整播放速度" @click.stop="actions?.open('audioSpeed', $event)">调整播放速度</el-button>
       <el-button
         :icon="IconReplace"
         :loading="uploading"
-        :disabled="transcribing || actions?.processing"
+        :disabled="actions?.processing"
         text
         title="替换音频"
         aria-label="替换音频"
         @click.stop="toolMenu?.replaceSource('替换音频')">替换音频</el-button>
-      <mediaToolMenu ref="toolMenu" :tools="actions?.audioSourceTools ?? []" :source="outputFile" sourceKind="audio" :importSource="setAudioFile" :disabled="uploading || transcribing || actions?.processing" @select="actions?.openTool($event)" />
+      <mediaToolMenu ref="toolMenu" :tools="actions?.audioSourceTools ?? []" :source="outputFile" sourceKind="audio" :importSource="setAudioFile" :disabled="uploading || actions?.processing" @select="actions?.openTool($event)" />
     </template>
     <div class="audioContent nopan" :inert="!!task">
       <audioPlayer
@@ -32,7 +30,12 @@
         :mimeType="previewFile?.mimeType"
         v-model:pcmOptions="pcmOptions"
         @loadedmetadata="updateNodeInternals" />
-      <input ref="fileInput" class="fileInput" type="file" accept="audio/*" aria-label="选择音频" :disabled="uploading || transcribing || actions?.processing" @change="uploadAudio" />
+      <div v-if="voiceId" class="voiceResult">
+        <span class="voiceLabel">音色 ID</span>
+        <code>{{ voiceId }}</code>
+        <el-button :icon="IconCopy" text size="small" title="复制音色 ID" aria-label="复制音色 ID" @click.stop="copyVoiceId">复制</el-button>
+      </div>
+      <input ref="fileInput" class="fileInput" type="file" accept="audio/*" aria-label="选择音频" :disabled="uploading || actions?.processing" @change="uploadAudio" />
       <div v-if="!task && !outputs.audio" class="emptyActions">
         <el-button
           class="nodrag nopan"
@@ -56,15 +59,14 @@
       </div>
     </div>
   </nodeSkeleton>
-  <audioActions ref="actions" v-model:pcmOptions="pcmOptions" :file="outputFile" :src="previewUrl" :disabled="uploading || transcribing" @pause="player?.pause()" />
+  <audioActions ref="actions" v-model:pcmOptions="pcmOptions" :file="outputFile" :src="previewUrl" :disabled="uploading" @pause="player?.pause()" />
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { IconMusic, IconUpload, IconLibraryPhoto, IconReplace, IconScissors, IconGauge, IconTextRecognition, IconPlayerStopFilled } from "@tabler/icons-vue";
+import { IconCopy, IconMusic, IconUpload, IconLibraryPhoto, IconReplace, IconScissors, IconGauge } from "@tabler/icons-vue";
 import { ElButton, ElMessage } from "element-plus";
 import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
-import { useAudioTranscription } from "@toonflow/node-shared/useAudioTranscription";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import { isPcmMimeType, type PcmOptions } from "@toonflow/node-shared/pcmPreview";
 import { useMediaToolResult } from "@toonflow/node-shared/mediaTools";
@@ -75,9 +77,12 @@ import mediaToolMenu from "@toonflow/node-shared/mediaToolMenu";
 defineOptions({
   inheritAttrs: false,
   icon: IconMusic,
-  handles: [{ id: "audio", type: "source", dataType: "AUDIO", label: "音频输出" }] satisfies NodeHandle[],
+  handles: [
+    { id: "audio", type: "source", dataType: "AUDIO", label: "音频输出" },
+    { id: "voice", type: "source", dataType: "VOICE", label: "音色 ID" },
+  ] satisfies NodeHandle[],
 });
-const { node, nodeProps, outputs, nodeEvent, files, updateNodeInternals } = useNode({
+const { node, nodeProps, handles, outputs, nodeEvent, files, updateNodeInternals } = useNode({
   label: "音频",
 });
 const { task, preview } = useMediaToolResult(node.id, "audio");
@@ -88,11 +93,20 @@ const player = ref<InstanceType<typeof audioPlayer>>();
 const actions = ref<InstanceType<typeof audioActions>>();
 
 const outputFile = computed(() => outputs.value.audio?.dataType === "AUDIO" ? outputs.value.audio.value : undefined);
+const data = computed(() => node.data as typeof node.data & { voiceId?: string });
+const voiceId = computed(() => typeof data.value.voiceId === "string" ? data.value.voiceId.trim() : "");
+const audioHandle = { id: "audio", type: "source", dataType: "AUDIO", label: "音频输出" } as const;
+const voiceHandle = { id: "voice", type: "source", dataType: "VOICE", label: "音色 ID" } as const;
+watch(voiceId, value => {
+  handles.value = [value ? voiceHandle : audioHandle];
+  if (value) outputs.value.voice = { dataType: "VOICE", value };
+  else delete outputs.value.voice;
+  updateNodeInternals();
+}, { immediate: true });
 // 原节点的裸 PCM 参数不包含在素材引用中，结果节点只预览可独立解码的源音频。
 const previewFile = computed(() => outputFile.value ?? (preview.value && !isPcmMimeType(preview.value.mimeType) ? preview.value : undefined));
 const pcmOptions = ref<Partial<PcmOptions>>({});
 watch(() => outputFile.value?.url, () => { pcmOptions.value = {}; }, { flush: "sync" });
-const { processing: transcribing, transcribe, cancel: cancelTranscription, cancelAndWait: cancelTranscriptionAndWait } = useAudioTranscription(outputFile);
 const previewUrl = files.useFileUrl(
   previewFile,
   (error) => showError(error, "音频读取失败")
@@ -100,13 +114,13 @@ const previewUrl = files.useFileUrl(
 
 nodeEvent.on("save", reason => {
   if (uploading.value) throw new Error("音频处理中，请完成后再切换或刷新节点");
-  if (reason === "reload" && (actions.value?.processing || transcribing.value)) throw new Error("音频处理中，请完成或取消后再刷新节点");
+  if (reason === "reload" && actions.value?.processing) throw new Error("音频处理中，请完成或取消后再刷新节点");
 });
 nodeEvent.on("delete", async () => {
   if (uploading.value) throw new Error("音频上传中，请稍后删除节点");
   uploading.value = true;
   try {
-    await Promise.all([actions.value?.cancelAndWait(), cancelTranscriptionAndWait()]);
+    await actions.value?.cancelAndWait();
     await files.removeNodeFiles();
   } finally {
     uploading.value = false;
@@ -122,7 +136,7 @@ nodeTools.register({
   }),
   async execute({ path, mimeType }, { signal }) {
     signal?.throwIfAborted();
-    if (task.value || uploading.value || transcribing.value || actions.value?.processing) throw new Error("音频处理中，请稍后重试");
+    if (task.value || uploading.value || actions.value?.processing) throw new Error("音频处理中，请稍后重试");
     uploading.value = true;
     try {
       const content = await files.getWorkspaceFiles().read(path);
@@ -148,9 +162,19 @@ async function selectAsset() {
   if (file) await setAudioFile(file);
 }
 
+async function copyVoiceId() {
+  if (!voiceId.value) return;
+  try {
+    await navigator.clipboard.writeText(voiceId.value);
+    ElMessage.success("已复制音色 ID");
+  } catch {
+    ElMessage.error("复制失败，请手动复制");
+  }
+}
+
 async function setAudioFile(file: File, canCommit?: () => boolean): Promise<string | void> {
   if (canCommit && !canCommit()) return;
-  if (uploading.value || transcribing.value || actions.value?.processing) return;
+  if (uploading.value || actions.value?.processing) return;
   const mimeType = getMediaMimeType(file);
   if (!mimeType.startsWith("audio/")) return void ElMessage.error("请选择音频文件");
   if (!file.size || file.size > 100 * 1024 * 1024) return void ElMessage.error("音频不能为空且不能超过 100 MB");
@@ -180,8 +204,26 @@ function showError(error: unknown, fallback: string) {
   position: relative;
   min-height: 144px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+
+  .voiceResult {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    box-sizing: border-box;
+    border-radius: var(--el-border-radius-base);
+    background: var(--el-fill-color-light);
+    font-size: 12px;
+    .voiceLabel { flex-shrink: 0; color: var(--el-text-color-secondary); }
+    code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; user-select: all; }
+    .el-button { margin: 0; padding: 0 4px; }
+  }
 
   .nodeSkeleton.resized & {
     height: 100%;

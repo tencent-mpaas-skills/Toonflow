@@ -10,7 +10,7 @@
             <span>{{ selectedClip?.name || translate('当前素材') }}</span>
             <mediaChoicePreview class="originalPreview" v-bind="stageSource" :name="selectedClip?.name || node.data.label" active />
           </div>
-          <component :is="toRaw(editor)" v-if="editor && file" :key="selection.tool.id" :tool="selection.tool" :source="file"
+          <component :is="toRaw(editor)" v-if="editor && (file || selection.tool.requiresSource === false)" :key="selection.tool.id" :tool="selection.tool" :source="file"
             :src="src ?? ''" :values="values" v-bind="selection.tool.multiple ? { attachments, previewIndex } : selection.tool.accept ? { attachments } : {}"
             v-on="selection.tool.multiple ? { 'update:previewIndex': (index: number) => previewIndex = index } : {}"
             @updateValues="applyValues" @ready="editorReady = $event" />
@@ -48,7 +48,7 @@
       </div>
       <footer>
         <el-button v-if="usesDialog" @click="close(true)">取消</el-button>
-        <el-button type="primary" nativeType="submit" :title="translate('应用到新节点')" :disabled="disabled || !file || !inputsReady">
+        <el-button type="primary" nativeType="submit" :title="translate('应用到新节点')" :disabled="disabled || (!file && selection.tool.requiresSource !== false) || !inputsReady">
           {{ translate(selection.tool.actionLabel || selection.tool.label) }}
         </el-button>
       </footer>
@@ -67,6 +67,7 @@ import mediaChoicePreview from "./mediaChoicePreview.vue";
 import { ElButton, ElColorPicker, ElDialog, ElInput, ElInputNumber, ElMessage, ElPopover } from "element-plus";
 import { useNodeEvent, useNodeFfmpeg, useNodeFiles, type NodeMediaValue, type WorkspaceFiles } from "@toonflow/nodes-scaffold/runtime";
 import { showNodeError } from "../showNodeError";
+import { cleanAudioVoiceName, defaultAudioVoiceName, saveAudioVoice } from "../audioVoices";
 import { getPlatformName } from "../groupNodeModels";
 import type { MediaTool, MediaToolAttachment, MediaToolOutput, MediaToolResults, MediaToolRunner, MediaToolSelection } from "../mediaTools";
 
@@ -127,8 +128,9 @@ const missingAttachment = computed(() => !!selection.value?.tool.accept && selec
 const inputsReady = computed(() => {
   if (missingAttachment.value || (editor.value && !editorReady.value)) return false;
   return (selection.value?.tool.fields ?? []).every(field => {
-    if (field.type !== "number") return true;
     const value = values.value[field.key];
+    if (field.required && (typeof value !== "string" || !value.trim())) return false;
+    if (field.type !== "number") return true;
     return typeof value === "number" && Number.isFinite(value) && (field.min === undefined || value >= field.min) && (field.max === undefined || value <= field.max);
   });
 });
@@ -153,7 +155,7 @@ function focusPanel() {
 }
 
 function open(choice: MediaToolSelection) {
-  if (props.disabled || !props.file || busy.value) return;
+  if (props.disabled || busy.value || (!props.file && choice.tool.requiresSource !== false)) return;
   attachments.value = [];
   previewIndex.value = 0;
   extraAttachments.value = [];
@@ -245,15 +247,15 @@ nodeEvent.on("delete", cancelAndWait);
 nodeEvent.on("save", reason => { if (reason === "reload" && busy.value) throw new Error("请先完成或取消素材处理"); });
 
 function start() {
-  if (busy.value || props.disabled || !selection.value || !props.file || !inputsReady.value) return;
+  if (busy.value || props.disabled || !selection.value || (!props.file && selection.value.tool.requiresSource !== false) || !inputsReady.value) return;
   progress.value = undefined;
   cancelling.value = false;
   close(true);
   const current = controller.value = new AbortController();
-  job = process(selection.value.tool, { ...props.file }, current);
+  job = process(selection.value.tool, props.file ? { ...props.file } : undefined, current);
 }
 
-async function process(selected: MediaTool, source: NodeMediaValue, current: AbortController) {
+async function process(selected: MediaTool, source: NodeMediaValue | undefined, current: AbortController) {
   const signal = current.signal;
   let directory: string;
   let canvasId: string | undefined;
@@ -276,7 +278,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
   let y = node.computedPosition.y;
   function checkSource() {
     signal.throwIfAborted();
-    if (getDirectory() !== directory || getCanvas()?.id !== canvasId || findNode(node.id) !== node || props.file?.url !== source.url) {
+    if (getDirectory() !== directory || getCanvas()?.id !== canvasId || findNode(node.id) !== node || props.file?.url !== source?.url) {
       throw new Error("画布或节点素材已变化，请重新操作");
     }
   }
@@ -287,7 +289,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
       ? [...getNodes.value].sort((a, b) => a.computedPosition.y - b.computedPosition.y) : [];
     for (const [index, output] of outputs.entries()) {
       const mime = output.mimeType.split(";")[0].trim().toLowerCase();
-      const kind = subtitleFormat(mime) ? "text" : /^(image|audio|video)\/[a-z\d.+-]+$/.exec(mime)?.[1];
+      const kind = subtitleFormat(mime) || mime.startsWith("text/") ? "text" : /^(image|audio|video)\/[a-z\d.+-]+$/.exec(mime)?.[1];
       if (!kind) throw new Error("此处理结果缺少对应的节点类型");
       const type = `remote-${kind}Node`;
       if (!nodeTypes?.value?.[type]) throw new Error(`请先启用${kindLabels[kind]}节点插件`);
@@ -300,7 +302,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
         resultHost.add(existing, state);
         continue;
       }
-      const sameMedia = source.mimeType.startsWith(kind + "/");
+      const sameMedia = !!source && source.mimeType.startsWith(kind + "/");
       const width = sameMedia && node.dimensions.width || 360;
       const height = sameMedia && node.dimensions.height || 300;
       for (const other of neighbours) {
@@ -317,7 +319,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
   try {
     directory = getDirectory();
     canvasId = getCanvas()?.id;
-    previewOutputs(selected.outputs ?? [source]);
+    previewOutputs(selected.outputs ?? (source ? [source] : []));
     workspace = files.getWorkspaceFiles();
     await workspace.mkdir("assets").catch(error => { if (error?.response?.data?.data?.code !== "EEXIST") throw error; });
     await workspace.mkdir(outputDirectory);
@@ -342,7 +344,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
     }
     checkSource();
     const results = await props.run(selected.id, {
-      directory, source, sourcePreviewUrl: props.src, model, workspace, values: { ...values.value }, attachments: inputs.slice(0, primaryCount),
+      directory, source: source ?? { url: "", mimeType: "audio/mpeg" }, sourcePreviewUrl: props.src, model, workspace, values: { ...values.value }, attachments: inputs.slice(0, primaryCount),
       extraAttachments: inputs.slice(primaryCount), outputDirectory, signal,
       reportOutputs: previewOutputs,
       reportProgress: (completed, total) => {
@@ -362,19 +364,30 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
       const destination = destinations[index];
       const mimeType = item.mimeType.split(";")[0].trim().toLowerCase();
       const format = subtitleFormat(mimeType);
-      const kind = format ? "text" : mimeType.split("/")[0];
+      const kind = format || mimeType.startsWith("text/") ? "text" : mimeType.split("/")[0];
       const resultDirectory = `assets/${destination.id}`;
       await workspace.mkdir(resultDirectory);
       temporaryDirectories.push(resultDirectory);
-      const url = `${resultDirectory}/${format ? "content.md" : name}`;
+      const url = kind === "text" ? `${resultDirectory}/content.md` : `${resultDirectory}/${name}`;
       await workspace.rename(item.path, url);
-      if (format) {
-        destination.data = { ...destination.data, textPath: url, subtitleFormat: format };
+      if (kind === "text") {
+        destination.data = { ...destination.data, textPath: url, ...(format ? { subtitleFormat: format } : {}) };
         continue;
       }
       const output = { dataType: kind.toUpperCase(), value: { url, mimeType } };
-      destination.data = { ...destination.data, outputs: { [kind]: output } };
-      if (kind === "image" && source.mimeType.startsWith("image/")) {
+      const voiceId = typeof item.voiceId === "string" ? item.voiceId.trim() : "";
+      destination.data = {
+        ...destination.data,
+        ...(voiceId ? { voiceId, outputs: { [kind]: output, voice: { dataType: "VOICE", value: voiceId } } } : { outputs: { [kind]: output } }),
+      };
+      if (kind === "audio" && voiceId) {
+        const customName = typeof values.value.voiceName === "string" ? values.value.voiceName : "";
+        const isDesign = selected.id === "voiceDesign";
+        const name = cleanAudioVoiceName(customName, defaultAudioVoiceName(isDesign ? "设计音色" : "复刻音色"));
+        await saveAudioVoice(workspace, { voiceId, name, source: isDesign ? "design" : "clone", audioBytes: await workspace.read(url), mimeType })
+          .catch(error => showNodeError(error, "音色素材保存失败"));
+      }
+      if (kind === "image" && source?.mimeType.startsWith("image/")) {
         destination.data.imageComparison = { original: source, resultUrl: url };
       }
     }

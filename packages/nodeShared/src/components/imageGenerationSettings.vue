@@ -2,7 +2,7 @@
   <el-popover v-model:visible="settingsVisible" trigger="click" placement="top-start" width="min(340px, calc(100vw - 24px))" :disabled="disabled" :showArrow="false" :popperStyle="{ padding: '14px' }">
     <template #reference>
       <el-button class="settingsButton" text size="small" :disabled="disabled" :aria-expanded="settingsVisible" aria-label="图片生成设置">
-        <span class="ratioShape" :style="ratioStyle(ratio)" aria-hidden="true" />
+        <span v-if="ratio" class="ratioShape" :style="ratioStyle(ratio)" aria-hidden="true" />
         <span><template v-if="ratio">{{ ratio }} · </template><template v-if="size">{{ size }} · </template>1张</span>
         <component :is="settingsVisible ? IconChevronDown : IconChevronUp" :size="14" aria-hidden="true" />
       </el-button>
@@ -12,8 +12,9 @@
       <el-radio-group v-model="size" class="sizeOptions" :disabled="disabled" aria-label="图片分辨率">
         <el-radio-button v-for="item in sizes" :key="item" :value="item">{{ item }}</el-radio-button>
       </el-radio-group>
-      <div class="sectionLabel">比例</div>
-      <div class="ratioOptions" role="group" aria-label="图片比例">
+      <template v-if="ratios.length">
+        <div class="sectionLabel">比例</div>
+        <div class="ratioOptions" role="group" aria-label="图片比例">
         <el-button
           v-for="item in ratios"
           :key="item"
@@ -27,7 +28,8 @@
             <span>{{ item }}</span>
           </span>
         </el-button>
-      </div>
+        </div>
+      </template>
       <modelForm v-model="other" :rules="model?.rules" :disabled="disabled" />
     </div>
   </el-popover>

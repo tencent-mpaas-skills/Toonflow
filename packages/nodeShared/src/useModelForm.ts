@@ -86,14 +86,16 @@ export function useModelMemory<T extends { model: string; other: Record<string, 
 export function useImageModelForm(data: Ref<{ model: string; other: Record<string, unknown>; size: string; ratio: string }>, model: Ref<NodeMediaModel | undefined>) {
   useModelForm(data, model);
   const sizeOptions = computed(() => model.value?.imageSizes?.length ? model.value.imageSizes : ["2K"]);
-  const ratioOptions = computed(() => model.value?.imageRatios?.length ? model.value.imageRatios : ["16:9"]);
+  // ACT: 显式声明空比例列表表示模型不支持选择比例（如长图模型），保留空值而不是回退到 16:9。
+  const ratioOptions = computed(() => model.value?.imageRatios ? model.value.imageRatios : ["16:9"]);
   watch(model, choice => {
     if (!choice) return;
     // ACT: 现有分辨率使用 K 单位；出现其他单位时再统一换算，未知名称排在数值选项之后。
     if (!sizeOptions.value.includes(data.value.size)) data.value.size = sizeOptions.value.toSorted((left, right) =>
       (Number.parseFloat(left) || Infinity) - (Number.parseFloat(right) || Infinity)
     )[0]!;
-    if (!ratioOptions.value.includes(data.value.ratio)) data.value.ratio = ratioOptions.value.includes("16:9") ? "16:9" : ratioOptions.value[0]!;
+    if (!ratioOptions.value.length) data.value.ratio = "";
+    else if (!ratioOptions.value.includes(data.value.ratio)) data.value.ratio = ratioOptions.value.includes("16:9") ? "16:9" : ratioOptions.value[0]!;
   }, { flush: "sync" });
   return { sizeOptions, ratioOptions };
 }

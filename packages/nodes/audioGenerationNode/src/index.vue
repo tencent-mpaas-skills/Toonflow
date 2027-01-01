@@ -11,8 +11,6 @@
     :fullscreenVisible="false"
     style="width: 360px">
     <template #topActions>
-      <el-button :icon="IconTextRecognition" :loading="transcribing" :disabled="busy || !outputFile" text title="语音转文字" aria-label="语音转文字" @click.stop="transcribe">语音转文字</el-button>
-      <el-button v-if="transcribing" :icon="IconPlayerStopFilled" text title="取消转文字" aria-label="取消转文字" @click.stop="cancelTranscription">取消</el-button>
       <el-button :icon="IconScissors" :disabled="busy || !previewUrl" text title="剪辑音频" aria-label="剪辑音频" @click.stop="actions?.open('audioClip', $event)">剪辑音频</el-button>
       <el-button :icon="IconGauge" :disabled="busy || !previewUrl" text title="调整播放速度" aria-label="调整播放速度" @click.stop="actions?.open('audioSpeed', $event)">调整播放速度</el-button>
       <el-button :icon="IconReplace" :loading="uploading" :disabled="busy" text title="替换音频" aria-label="替换音频" @click.stop="toolMenu?.replaceSource('替换音频')">替换音频</el-button>
@@ -27,7 +25,7 @@
         <teleport :to="promptEditor?.headerTarget || 'body'" :disabled="!promptEditor?.headerTarget">
           <referenceItem v-if="refList.length" v-model="refList" @preview="setReferencePreview" @remove="removeReference" />
         </teleport>
-        <promptInput ref="promptEditor" v-model="data.promptModel" v-model:text="data.prompt" :references="referenceMentions" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" placeholder="描述您想要的音频效果或输入待朗读文本" />
+        <promptInput ref="promptEditor" v-model="data.promptModel" v-model:text="data.prompt" :references="referenceMentions" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" :placeholder="promptPlaceholder" />
         <teleport :to="promptEditor?.footerTarget || 'body'" :disabled="!promptEditor?.footerTarget">
           <div class="promptFooter">
             <modelSelect
@@ -53,14 +51,14 @@
                 </el-option>
               </el-option-group>
             </modelSelect>
-            <generationSettings v-model:language="data.language" v-model:sampleRate="data.sampleRate" v-model:format="data.format" v-model:other="data.other" :model="selectedModel" :disabled="busy || !selectedModel"
+            <generationSettings v-model:language="data.language" v-model:sampleRate="data.sampleRate" v-model:format="data.format" v-model:other="data.other" :model="selectedModel" :voice="voiceInput" :disabled="busy || !selectedModel"
               @update:language="modelMemory.remember" @update:sampleRate="modelMemory.remember" @update:format="modelMemory.remember" @update:other="modelMemory.remember" />
             <div class="generationActions">
               <mediaPrice v-if="generationInput" :quote="mediaQuote" />
               <el-button
                 class="sendButton"
                 :icon="running ? IconPlayerStopFilled : IconArrowUp"
-                :disabled="costBlocked || cancelling || deleting || uploading || transcribing || actions?.processing || (!generating && !pendingRecovery && (!generationPrompt || !selectedModel))"
+                :disabled="costBlocked || cancelling || deleting || uploading || actions?.processing || (!generating && !pendingRecovery && (!selectedModel || (!isMusicModel && !generationPrompt)))"
                 :title="running ? '停止生成' : pendingRecovery ? '复查任务' : '生成音频'"
                 :aria-label="running ? '停止生成' : pendingRecovery ? '复查任务' : '生成音频'"
                 @click="running ? generationState.cancel().catch(error => showNodeError(error, '停止生成失败')) : startGeneration().catch(error => showNodeError(error, '音频生成失败'))" />
@@ -70,20 +68,19 @@
       </el-card>
     </template>
   </nodeSkeleton>
-  <audioActions ref="actions" v-model:pcmOptions="pcmOptions" :file="outputFile" :src="previewUrl" :disabled="generating || deleting || uploading || transcribing" @pause="player?.pause()" />
+  <audioActions ref="actions" v-model:pcmOptions="pcmOptions" :file="outputFile" :src="previewUrl" :disabled="generating || deleting || uploading" @pause="player?.pause()" />
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCard, ElOption, ElOptionGroup } from "element-plus";
-import { IconArrowUp, IconGauge, IconMusicBolt, IconPlayerStopFilled, IconScissors, IconReplace, IconTextRecognition } from "@tabler/icons-vue";
+import { IconArrowUp, IconGauge, IconMusicBolt, IconPlayerStopFilled, IconScissors, IconReplace } from "@tabler/icons-vue";
 import { findNodeModel, getNodeModelIdentity, getNodeModelKey, isTypeCompatible, nodeSkeleton, nodeTools, useNode, useNodeInputs, useNodeModelSelection, z, type NodeAudioRequest, type NodeHandle, type NodeInputValue, type NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
 import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 import { showNodeError } from "@toonflow/node-shared/showNodeError";
 import { useNodeGeneration } from "@toonflow/node-shared/useNodeGeneration";
-import { useAudioTranscription } from "@toonflow/node-shared/useAudioTranscription";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import type { PcmOptions } from "@toonflow/node-shared/pcmPreview";
 import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
@@ -102,7 +99,8 @@ defineOptions({
   inheritAttrs: false,
   icon: IconMusicBolt,
   handles: [
-    { id: "in", type: "target", dataType: ["IMAGE", "AUDIO", "STRING"], label: "图片或音频限1个，文本不限" },
+    { id: "in", type: "target", dataType: ["IMAGE", "VIDEO", "AUDIO", "STRING"], label: "图片、视频、音频或文本输入" },
+    { id: "voice", type: "target", dataType: "VOICE", label: "音色 ID 输入" },
     { id: "audio", type: "source", dataType: "AUDIO", label: "音频输出" },
   ] satisfies NodeHandle[],
 });
@@ -117,6 +115,11 @@ data.value.sampleRate ??= 24000;
 data.value.format ??= "wav";
 data.value.other ??= {};
 const { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference } = useNodeReferences();
+const voiceInput = ref("");
+nodeEvent.on("input:voice", values => {
+  const value = values.find(item => item.dataType === "VOICE" && typeof item.value === "string" && item.value.trim());
+  voiceInput.value = typeof value?.value === "string" ? value.value.trim() : "";
+});
 const models = shallowRef<NodeMediaModel[]>([]);
 const modelsLoading = ref(false);
 const modelsLoaded = ref(false);
@@ -129,7 +132,6 @@ const promptEditor = ref<InstanceType<typeof promptInput>>();
 const outputFile = computed(() => outputs.value.audio?.dataType === "AUDIO" ? outputs.value.audio.value : undefined);
 const pcmOptions = ref<Partial<PcmOptions>>({});
 watch(() => outputFile.value?.url, () => { pcmOptions.value = {}; }, { flush: "sync" });
-const { processing: transcribing, transcribe, cancel: cancelTranscription, cancelAndWait: cancelTranscriptionAndWait } = useAudioTranscription(outputFile);
 let disposed = false;
 let generationController: AbortController | undefined;
 let generation: Promise<void> | undefined;
@@ -139,32 +141,83 @@ const selectedModel = useNodeModelSelection(models, computed({ get: () => data.v
 const modelMemory = useModelMemory("audio", data, ["language", "sampleRate", "format"]);
 useModelForm(data, selectedModel);
 const modelGroups = computed(() => groupNodeModels(models.value));
-const generationPrompt = computed(() => [data.value.prompt.trim(), ...refList.value.flatMap((item, index) =>
-  item.dataType === "STRING" && item.value?.trim() ? [`参考 ${index + 1}：\n${item.value.trim()}`] : [])].filter(Boolean).join("\n\n"));
+// 音乐生成模型按 rules 中的 musicMode 声明多能力，隐藏 TTS 专用字段并改由本模型规则提供参数。
+const isMusicModel = computed(() => (selectedModel.value?.rules ?? []).some(rule => rule && typeof rule === "object" && (rule as { field?: unknown }).field === "musicMode"));
+const musicModeValue = computed(() => typeof data.value.other.musicMode === "string" ? data.value.other.musicMode : "");
+const promptPlaceholder = computed(() => {
+  if (!isMusicModel.value) return "描述您想要的音频效果或输入待朗读文本";
+  const modelId = selectedModel.value?.modelId ?? "";
+  const mode = musicModeValue.value;
+  if (modelId.startsWith("minimax-music")) {
+    if (mode === "custom") return "输入歌词（支持 [Verse] / [Chorus] 等段落标签，最多 3500 字符）";
+    if (mode === "instrumental") return "描述纯音乐风格、情绪与场景（必填，最多 2000 字符）";
+    return "描述音乐风格、情绪与场景（必填，最多 2000 字符）";
+  }
+  if (modelId.startsWith("mureka-music")) {
+    if (mode === "lyrics") return "输入歌词（最多 5000 字符，支持 [Verse] / [Chorus] 等段落标签）";
+    if (mode === "instrumental") return "描述纯音乐风格与场景（必填，最多 1024 字符）";
+    if (mode === "soundtrack") return "描述配乐的曲风与情绪（可选，最多 1024 字符）";
+    if (mode === "remix") return "描述混音的目标曲风与情绪（可选，最多 1024 字符）";
+    return "描述歌曲内容、情绪与画面感（必填，最多 2000 字符）";
+  }
+  if (modelId === "wand-vega-music-1.0") {
+    if (mode === "lyrics_to_song") return "输入歌词原文（可含 [Verse] / [Chorus] 段落标记）";
+    if (mode === "remake") return "输入目标风格 / 演唱要求（必填，最多 2000 字符）";
+    if (mode === "timed_music") return "描述音乐内容（可选，最多 2000 字符）";
+    if (mode === "video_to_music") return "描述配乐风格引导（可选，最多 2000 字符）";
+    if (mode === "sound_effect") return "描述音效（必填，最多 2000 字符）";
+    return "描述音乐主题与风格（必填，最多 2000 字符）";
+  }
+  return "输入歌词或音乐描述";
+});
+const generationPrompt = computed(() => {
+  const texts = refList.value.flatMap((item, index) => item.dataType === "STRING" && item.value?.trim()
+    ? [isMusicModel.value ? item.value.trim() : `参考 ${index + 1}：\n${item.value.trim()}`] : []);
+  return [data.value.prompt.trim(), ...texts].filter(Boolean).join("\n\n");
+});
 const generationInput = computed<Omit<NodeAudioRequest, "directory"> | undefined>(() => {
   const choice = selectedModel.value;
   if (!choice) return;
   return {
     ...getNodeModelIdentity(choice),
     prompt: generationPrompt.value,
-    language: data.value.language,
-    sampleRate: data.value.sampleRate,
-    format: data.value.format,
+    ...(isMusicModel.value ? {} : { language: data.value.language, sampleRate: data.value.sampleRate, format: data.value.format, voice: voiceInput.value || undefined }),
     other: Object.keys(data.value.other).length ? { ...data.value.other } : undefined,
     outputDirectory: `assets/${id}`,
     images: refList.value.flatMap(item => item.dataType === "IMAGE" && item.value ? [{ path: item.value.url, mimeType: item.value.mimeType }] : []),
+    videos: refList.value.flatMap(item => item.dataType === "VIDEO" && item.value ? [{ path: item.value.url, mimeType: item.value.mimeType }] : []),
     audios: refList.value.flatMap(item => item.dataType === "AUDIO" && item.value ? [{ path: item.value.url, mimeType: item.value.mimeType }] : []),
   };
 });
 const mediaQuote = useMediaPrice(ai, "audio", () => generationInput.value, selectedModel);
 const generationState = useNodeGeneration(outputs, () => generationController?.abort(), { ai, models, quote: mediaQuote });
 const { generating, running, costBlocked, pendingRecovery, cancelling } = generationState;
-const busy = computed(() => generating.value || uploading.value || deleting.value || transcribing.value || !!actions.value?.processing);
+const busy = computed(() => generating.value || uploading.value || deleting.value || !!actions.value?.processing);
 watch(busy, value => { if (!value && modelsRefreshPending) void refreshProviderModels(); });
 const previewUrl = files.useFileUrl(outputFile, error => showNodeError(error, "音频读取失败"));
 
+function mediaCounts(values: NodeInputValue[]) {
+  return {
+    image: values.filter(item => item.dataType === "IMAGE").length,
+    video: values.filter(item => item.dataType === "VIDEO").length,
+    audio: values.filter(item => item.dataType === "AUDIO").length,
+  };
+}
+function matchesReferenceModes(choice: NodeMediaModel | undefined, counts: { image: number; video: number; audio: number }) {
+  const total = counts.image + counts.video + counts.audio;
+  const modes = choice?.mode ?? [];
+  if (!modes.length) return total === 0;
+  return modes.some(mode => {
+    if (Array.isArray(mode)) return total > 0 && Object.entries(counts).every(([type, count]) =>
+      count <= Number(mode.find(item => item.startsWith(`${type}Reference:`))?.split(":")[1] ?? 0));
+    if (mode === "text") return total === 0;
+    return false;
+  });
+}
 function referencesAllowed(values: NodeInputValue[]) {
-  return values.filter(item => isTypeCompatible(item.dataType, ["IMAGE", "AUDIO"])).length <= 1;
+  if (isMusicModel.value) return matchesReferenceModes(selectedModel.value, mediaCounts(values));
+  return values.filter(item => isTypeCompatible(item.dataType, ["IMAGE", "AUDIO"])).length <= 1
+    && !values.some(item => item.dataType === "VIDEO");
 }
 
 const inputs = useNodeInputs();
@@ -228,10 +281,10 @@ async function startGeneration() {
   }
   const input = generationInput.value;
   if (!input) throw new Error("请先选择音频模型");
-  if (!generationPrompt.value) throw new Error("请输入生成提示词或待朗读文本");
-  if (!referencesAllowed(refList.value)) throw new Error("图片和音频不能同时引用，且合计最多引用一个；文本数量不限");
+  if (!generationPrompt.value && !isMusicModel.value) throw new Error("请输入生成提示词或待朗读文本");
+  if (!referencesAllowed(refList.value)) throw new Error(isMusicModel.value ? "当前模型不支持这些参考素材的数量或组合，请调整引用或选择其他模型" : "图片和音频不能同时引用，且合计最多引用一个；文本数量不限");
   if (refList.value.some(item => item.value === undefined)) throw new Error("引用节点暂无内容，请先补充引用内容");
-  if (!languageOptions.some(item => item.value === data.value.language) || !sampleRateOptions.includes(data.value.sampleRate) || !formatOptions.includes(data.value.format)) throw new Error("请重新选择有效的语种、采样率和输出格式");
+  if (!isMusicModel.value && (!languageOptions.some(item => item.value === data.value.language) || !sampleRateOptions.includes(data.value.sampleRate) || !formatOptions.includes(data.value.format))) throw new Error("请重新选择有效的语种、采样率和输出格式");
   const controller = new AbortController();
   generationController = controller;
   generation = generationState.run(async directory => {
@@ -278,7 +331,7 @@ nodeEvent.on("delete", async () => {
   deleting.value = true;
   try {
     await generationState.cancel(false);
-    await Promise.all([generation, actions.value?.cancelAndWait(), cancelTranscriptionAndWait()]);
+    await Promise.all([generation, actions.value?.cancelAndWait()]);
     await files.removeNodeFiles();
   } finally {
     deleting.value = false;
@@ -287,18 +340,18 @@ nodeEvent.on("delete", async () => {
 
 function getConfig() {
   return {
-    config: { providerId: selectedModel.value?.providerId ?? "", modelId: selectedModel.value?.modelId ?? "", language: data.value.language, sampleRate: data.value.sampleRate, format: data.value.format, other: { ...data.value.other } },
+    config: { providerId: selectedModel.value?.providerId ?? "", modelId: selectedModel.value?.modelId ?? "", language: data.value.language, sampleRate: data.value.sampleRate, format: data.value.format, voice: voiceInput.value || undefined, other: { ...data.value.other } },
     models: models.value,
     languages: languageOptions,
     sampleRates: sampleRateOptions,
     formats: formatOptions,
-    inputLimits: { text: "unlimited", imageOrAudio: 1 },
+    inputLimits: isMusicModel.value ? { text: "unlimited", references: selectedModel.value?.mode ?? [] } : { text: "unlimited", imageOrAudio: 1 },
   };
 }
 
 nodeTools.register({
   name: "getConfig",
-  description: "读取此音频生成节点的配置、自定义配置 other、可选音频模型、语种、采样率、输出格式与输入数量限制，models 中的 rules 声明自定义字段，不含密钥；文本不限，图片与音频互斥且合计最多一个，具体模型能力由供应商校验",
+  description: "读取此音频生成节点的配置、自定义配置 other、可选音频模型、语种、采样率、输出格式与输入数量限制，models 中的 rules 声明自定义字段，不含密钥；文本不限，普通音频模型图片与音频互斥且合计最多一个，音乐模型按 models 中 mode 声明的参考素材数量与组合校验，具体能力由供应商校验",
   parameters: z.strictObject({}),
   async execute(_args, { signal }) {
     signal?.throwIfAborted();

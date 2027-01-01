@@ -47,10 +47,11 @@ export const videoGenerationSchema = z.strictObject({
 export const audioGenerationSchema = z.strictObject({
   providerId: sharedFields.providerId,
   modelId: sharedFields.modelId,
-  prompt: sharedFields.prompt,
+  prompt: z.string().trim().max(100000),
   other: sharedFields.other,
   outputDirectory: sharedFields.outputDirectory,
   images: sharedFields.images,
+  videos: z.array(videoReference).max(64).optional(),
   audios: z.array(audioReference).max(64).optional(),
   voice: z.string().trim().min(1).max(256).optional(),
   speed: z.number().finite().positive().optional(),

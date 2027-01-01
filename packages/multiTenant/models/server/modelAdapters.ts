@@ -146,14 +146,16 @@ function containsSecret(value: unknown, secrets: string[]): boolean {
 function publicRules(value: unknown, secrets: string[]) {
   if (!Array.isArray(value)) return [];
   // ACT: 供应商脚本格式由宿主适配；目录只发布简单参数，排除任意事件、HTML、请求及嵌套规则。
-  const scalar = z.union([z.string().max(512), z.number().finite(), z.boolean(), z.null()]);
+  const scalar = z.union([z.string().max(5000), z.number().finite(), z.boolean(), z.null()]);
   const schema = z.object({
-    type: z.enum(["select", "radio", "checkbox", "switch", "inputNumber", "slider"]),
+    type: z.enum(["input", "select", "radio", "checkbox", "switch", "inputNumber", "slider"]),
     field: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,63}$/), title: z.string().max(200).optional(),
     value: z.union([scalar, z.array(scalar).max(100)]).optional(),
     options: z.array(z.object({ label: z.string().max(200), value: scalar })).max(200).optional(),
     props: z.object({ min: z.number().finite().optional(), max: z.number().finite().optional(), step: z.number().finite().positive().optional(),
-      precision: z.number().int().min(0).max(10).optional(), multiple: z.boolean().optional(), clearable: z.boolean().optional() }).optional(),
+      precision: z.number().int().min(0).max(10).optional(), multiple: z.boolean().optional(), clearable: z.boolean().optional(),
+      placeholder: z.string().max(200).optional(), maxlength: z.number().int().positive().max(5000).optional(),
+      autocomplete: z.string().max(64).optional(), showPassword: z.boolean().optional() }).optional(),
   });
   return value.flatMap(item => {
     const parsed = schema.safeParse(item);
@@ -226,6 +228,8 @@ function validateMedia({ upstream }: ModelAttempt<MediaUpstream>, request: unkno
         const tolerance = Math.min(1e-8, Math.max(Math.abs(value / step), Math.abs(base / step), Math.abs(steps)) * Number.EPSILON * 8);
         if (!Number.isFinite(steps) || Math.abs(steps - Math.round(steps)) > tolerance) invalid();
       }
+    } else if (rule.type === "input") {
+      if (typeof value !== "string" || value.length > 5000) invalid();
     } else {
       const options = rule.options ?? [];
       const selected = rule.type === "checkbox" || rule.props?.multiple ? value : [value];

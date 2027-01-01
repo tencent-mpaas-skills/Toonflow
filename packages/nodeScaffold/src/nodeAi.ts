@@ -91,7 +91,7 @@ export type NodeImageResult = { path: string; mimeType: string; mediaType: "imag
 export type NodeVideoRequest = Omit<MediaGenerationRequest, "size"> & { directory: string; outputDirectory: string };
 export type NodeVideoResult = { path: string; mimeType: string; mediaType: "video" };
 /** videoDurations 仅用于报价：参考视频提交前会被截取时，按截取后的时长估价，与 videos 一一对应。 */
-export type NodeMediaPriceRequest = (NodeImageRequest & { mediaType: "image" }) | (NodeVideoRequest & { mediaType: "video"; videoDurations?: number[] }) | (NodeAudioRequest & { mediaType: "audio" });
+export type NodeMediaPriceRequest = (NodeImageRequest & { mediaType: "image" }) | (NodeVideoRequest & { mediaType: "video"; videoDurations?: number[] }) | (NodeAudioRequest & { mediaType: "audio" | "tool" });
 export type NodeMediaPrice = { price: string; tips: string; totalAmount?: number };
 
 export function getMediaPriceKey(input: NodeMediaPriceRequest) {
@@ -100,8 +100,8 @@ export function getMediaPriceKey(input: NodeMediaPriceRequest) {
     value && typeof value === "object" && !Array.isArray(value)
       ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
 }
-export type NodeAudioRequest = Pick<MediaGenerationRequest, "providerId" | "modelId" | "prompt" | "images" | "audios" | "voice" | "speed" | "volume" | "pitch" | "language" | "format" | "sampleRate" | "other"> & { directory: string; outputDirectory: string };
-export type NodeAudioResult = { path: string; mimeType: string; mediaType: "audio" };
+export type NodeAudioRequest = Pick<MediaGenerationRequest, "providerId" | "modelId" | "prompt" | "images" | "videos" | "audios" | "voice" | "speed" | "volume" | "pitch" | "language" | "format" | "sampleRate" | "other"> & { directory: string; outputDirectory: string };
+export type NodeAudioResult = { path: string; mimeType: string; mediaType: "audio"; voiceId?: string };
 export type NodeAiRequest = {
   providerId: string;
   modelId: string;
@@ -422,7 +422,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
     }
   }
 
-  async function generateMedia<T extends "image" | "video" | "audio">(mediaType: T, input: NodeImageRequest | NodeVideoRequest | NodeAudioRequest, signal?: AbortSignal, options: NodeMediaTaskOptions = {}) {
+  async function generateMedia<T extends "image" | "video" | "audio" | "tool">(mediaType: T, input: NodeImageRequest | NodeVideoRequest | NodeAudioRequest, signal?: AbortSignal, options: NodeMediaTaskOptions = {}) {
     const waitingSignal = requestSignal(signal);
     waitingSignal.throwIfAborted();
     if (input.providerId === "multiTenant") {
@@ -469,7 +469,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
       waitingSignal.removeEventListener("abort", abort);
     }
     try {
-      return await mediaTasks.wait(input.directory, taskId, waitingSignal, options) as { path: string; mimeType: string; mediaType: T }[];
+      return await mediaTasks.wait(input.directory, taskId, waitingSignal, options) as (T extends "image" ? NodeImageResult : T extends "video" ? NodeVideoResult : NodeAudioResult)[];
     } catch (error) {
       if (!options.taskId && (error as { mediaTaskDisconnected?: boolean })?.mediaTaskDisconnected) void cancelMedia(input.directory, taskId).catch(() => {});
       throw error;
@@ -488,6 +488,10 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
 
   function generateAudio(input: NodeAudioRequest, signal?: AbortSignal, options?: NodeMediaTaskOptions) {
     return generateMedia("audio", input, signal, options);
+  }
+
+  function generateTool(input: NodeAudioRequest, signal?: AbortSignal, options?: NodeMediaTaskOptions) {
+    return generateMedia("tool", input, signal, options);
   }
 
   function resumeMedia(directory: string, taskId: string, signal?: AbortSignal, options?: NodeMediaTaskOptions) {
@@ -558,5 +562,5 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
     return { text, ...(reasoning ? { reasoning } : {}) };
   }
 
-  return { getModels, getMediaModels, getMediaPrice, generateImage, generateVideo, generateAudio, resumeMedia, cancelMedia, generate };
+  return { getModels, getMediaModels, getMediaPrice, generateImage, generateVideo, generateAudio, generateTool, resumeMedia, cancelMedia, generate };
 }

@@ -6,7 +6,7 @@ import type { GeneratedMedia, MediaGenerationRequest } from "@toonflow/tools-sca
 import type { Identity } from "@/utils/multiTenant/context";
 import { platformModels } from "@/utils/ai/platformModels";
 import type { PlatformOutcome } from "@/utils/ai/platformModels";
-import { audioGenerationSchema, imageGenerationSchema, videoGenerationSchema } from "@/utils/media/schemas";
+import { audioGenerationSchema, imageGenerationSchema, toolGenerationSchema, videoGenerationSchema } from "@/utils/media/schemas";
 import { z } from "zod";
 import { error, errorFromCause, success } from "@/lib/responseFormat";
 import conf from "@/utils/conf";
@@ -21,32 +21,39 @@ import { openTaskLog, type TaskLog } from "@/utils/media/taskLog";
 
 const maxRecordSize = 16 * 1024 * 1024;
 const maxBlobSize = 140 * 1024 * 1024;
-const mediaTypeSchema = z.enum(["image", "video", "audio"]);
+const mediaTypeSchema = z.enum(["image", "video", "audio", "tool"]);
+// 实际产出的媒体类型：工具类模型的路由类型为 tool，输出仍按图片、视频或音频落盘。
+const outputMediaTypeSchema = z.enum(["image", "video", "audio", "text"]);
 const relativePathSchema = z.string().min(1).max(4096).refine(value => !/^[\\/]|[:\u0000-\u001f]/.test(value)
   && value.split(/[\\/]/).every(part => part && part !== "." && part !== ".."));
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/);
-const mediaSchema = z.strictObject({ path: relativePathSchema, mimeType: z.string().min(1).max(256), mediaType: mediaTypeSchema });
+const mediaSchema = z.strictObject({ path: relativePathSchema, mimeType: z.string().min(1).max(256), mediaType: outputMediaTypeSchema, voiceId: z.string().min(1).max(256).optional() });
 const checkpointSchema = z.strictObject({
   // 多租户：当前在用的转发目标与已经失败的目标。
   target: z.string().min(1).max(2048).optional(),
   attempted: z.array(z.string().min(1).max(2048)).max(10).optional(),
   providerData: z.record(z.string(), z.json()).optional(),
   assets: z.array(z.strictObject({
-    type: z.literal("url"), mediaType: mediaTypeSchema, url: z.string().regex(/^https?:\/\//i),
+    type: z.literal("url"), mediaType: outputMediaTypeSchema, url: z.string().regex(/^https?:\/\//i),
     mimeType: z.string().optional(), name: z.string().optional(),
   })).optional(),
   assetCount: z.number().int().positive().optional(),
   files: z.array(mediaSchema.extend({ index: z.number().int().nonnegative(), hash: hashSchema })).optional(),
+  voiceId: z.string().min(1).max(256).optional(),
+  voiceName: z.string().min(1).max(200).optional(),
+  voiceSaved: z.boolean().optional(),
 });
 const blobSchema = z.strictObject({
   path: z.array(z.union([z.string(), z.number().int().nonnegative()])).min(1).max(32),
   hash: hashSchema, size: z.number().int().positive().max(maxBlobSize),
 });
-const requestSchemas = { image: imageGenerationSchema, video: videoGenerationSchema, audio: audioGenerationSchema };
+const requestSchemas = { image: imageGenerationSchema, video: videoGenerationSchema, audio: audioGenerationSchema, tool: toolGenerationSchema };
+// 工具生成走模型路由，输出可能是图片、视频或音频；其余类型必须与任务媒体类型一致。
+const matchesMediaType = (declared: string | undefined, actual: string) => declared === actual || declared === "tool" && ["image", "video", "audio", "text"].includes(actual);
 const recordSchema = z.strictObject({
   version: z.literal(1), taskId: z.uuid(), cwd: z.string().min(1).max(4096),
   mediaType: mediaTypeSchema.optional(),
-  request: z.union([imageGenerationSchema, videoGenerationSchema, audioGenerationSchema]).optional(),
+  request: z.union([imageGenerationSchema, videoGenerationSchema, toolGenerationSchema, audioGenerationSchema]).optional(),
   nodeId: z.string().min(1).max(512).optional(), canvasPath: relativePathSchema.optional(),
   ownerUserId: z.uuid().optional(), modelRouteCipher: z.string().min(1).max(8 * 1024 * 1024).optional(),
   // 只由服务端创建任务时写入。已有记录即使还没写回 chargeId，也不能自动转成平台承担。
@@ -72,10 +79,10 @@ const recordSchema = z.strictObject({
   if (record.state === "succeeded" && (record.result?.code !== 200 || !record.result.data?.length)) issue("任务成功结果无效");
   if (record.result && record.state !== "succeeded" && (record.result.code === 200 || record.result.data !== null)) issue("任务错误结果无效");
   const { assetCount, assets, files } = record.checkpoint;
-  if (assets && (assetCount !== assets.length || assets.some(asset => asset.mediaType !== record.mediaType))) issue("任务媒体结果无效");
+  if (assets && (assetCount !== assets.length || assets.some(asset => !matchesMediaType(record.mediaType, asset.mediaType)))) issue("任务媒体结果无效");
   if (files?.length && (assetCount === undefined || new Set(files.map(file => file.index)).size !== files.length
-    || files.some(file => file.index >= assetCount || file.mediaType !== record.mediaType))) issue("任务文件索引无效");
-  if (record.result?.data?.some(file => file.mediaType !== record.mediaType)) issue("任务结果类型无效");
+    || files.some(file => file.index >= assetCount || !matchesMediaType(record.mediaType, file.mediaType)))) issue("任务文件索引无效");
+  if (record.result?.data?.some(file => !matchesMediaType(record.mediaType, file.mediaType))) issue("任务结果类型无效");
   if (record.blobs?.length && (!record.checkpoint.providerData || new Set(record.blobs.map(blob => JSON.stringify(blob.path))).size !== record.blobs.length)) issue("任务媒体引用无效");
 });
 
@@ -601,7 +608,7 @@ async function recoverTask(task: MediaTask, assertProject?: ProjectCheck) {
   await reconcileCharge(task);
 }
 
-export async function start(cwd: string, taskId: string, mediaType: "image" | "video" | "audio", request: MediaGenerationRequest,
+export async function start(cwd: string, taskId: string, mediaType: "image" | "video" | "audio" | "tool", request: MediaGenerationRequest,
   attachment: TaskOwner = {}, owner?: Identity | null, assertProject?: ProjectCheck) {
   requireOwner(owner);
   cwd = await realpath(cwd);

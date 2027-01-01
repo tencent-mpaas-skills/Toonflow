@@ -13,7 +13,7 @@ type ModelRouting = ReturnType<typeof createModelRouting>;
 // 成员用到的模型目录、报价与生成走宿主的创作接口，由宿主的规则放行。
 const accessRules = { public: [], shared: [], user: [], unaudited: ["/providers/inspect"] };
 
-const modelTypes = ["text", "image", "video", "audio"] as const;
+const modelTypes = ["text", "image", "video", "audio", "tool"] as const;
 const modelTargets = ["backend", "toonflowCloud"] as const;
 const revisionSchema = z.number().int().min(1).max(2147483647);
 const providerConfigurationSchema = z.strictObject({ providers: modelProvidersSchema });

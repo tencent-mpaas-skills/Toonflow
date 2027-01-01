@@ -3,7 +3,7 @@ import { shallowReactive, watch } from "vue";
 import { nodeFetch } from "./nodeFetch";
 
 type ModelType = "language" | "media";
-export type ModelKind = "text" | "image" | "video" | "audio";
+export type ModelKind = "text" | "image" | "video" | "audio" | "tool";
 type ModelRequest = { pending: Promise<unknown[]>; controller: AbortController };
 type ModelListener = (type: ModelType, reason: "changed" | "invalidated") => void;
 type CatalogState = {
@@ -73,7 +73,7 @@ export function invalidateNodeModels(type: ModelType) {
 
 function requestModels(type: ModelType) {
   const controller = new AbortController();
-  const kinds: ModelKind[] = type === "language" ? ["text"] : ["image", "video", "audio"];
+  const kinds: ModelKind[] = type === "language" ? ["text"] : ["image", "video", "audio", "tool"];
   const pending = nodeFetch(type === "language" ? "/api/ai/models" : "/api/ai/media/models", {
     cache: "no-store", headers: { "x-toonflow-workspace": "1" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
   }).then(async response => {

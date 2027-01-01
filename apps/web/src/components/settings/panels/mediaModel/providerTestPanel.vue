@@ -25,7 +25,7 @@
                 </el-select>
               </div>
               <el-button class="addReference" :icon="IconPlus" :disabled="busy || disabled" aria-label="添加参考素材" @click="referenceInput?.click()" />
-              <input ref="referenceInput" type="file" multiple :accept="activeModel?.type === 'image' ? 'image/*' : activeModel?.type === 'audio' ? 'audio/*' : 'image/*,video/*,audio/*'" hidden @change="addReferences" />
+              <input ref="referenceInput" type="file" multiple :accept="activeModel?.type === 'image' ? 'image/*' : activeModel?.type === 'audio' || activeModel?.type === 'tool' ? 'audio/*' : 'image/*,video/*,audio/*'" hidden @change="addReferences" />
             </div>
           </el-form-item>
           <div class="parameterGrid">
@@ -51,7 +51,7 @@
               </el-select>
             </el-form-item>
             <el-form-item v-if="activeModel?.type === 'video'" label="生成音频"><el-switch v-model="generateAudio" aria-label="生成音频" /></el-form-item>
-            <el-form-item v-if="activeModel?.type === 'audio'" label="音色">
+            <el-form-item v-if="activeModel?.type === 'audio' || activeModel?.type === 'tool'" label="音色">
               <el-select v-model="voice" clearable filterable allowCreate defaultFirstOption aria-label="音色">
                 <el-option v-for="item in activeModel.voices ?? []" :key="item.voice" :label="item.title" :value="item.voice" />
               </el-select>
@@ -204,15 +204,16 @@ async function buildRequest(signal: AbortSignal) {
   }
   const model = selectedModelId.value;
   const type = activeModel.value?.type;
-  const request: Record<string, unknown> = { model, [type === "audio" ? "text" : "prompt"]: prompt.value };
+  const request: Record<string, unknown> = { model, [type === "audio" || type === "tool" ? "text" : "prompt"]: prompt.value };
   const parameters = type === "image" ? { ratio: ratio.value, size: size.value }
     : type === "video" ? { ratio: ratio.value, resolution: resolution.value, duration: duration.value, generateAudio: generateAudio.value }
     : { voice: voice.value };
   for (const [key, value] of Object.entries(parameters)) if (value !== "" && value !== undefined) request[key] = value;
+  const referenceType = type === "tool" ? "audio" : type;
   const selectedReferences = references.value.map(({ file, role }) => ({ file, role }));
   for (const item of selectedReferences) {
     signal.throwIfAborted();
-    if (type !== "video" && !item.file.type.startsWith(`${type}/`)) throw new Error("参考素材类型与当前模型不匹配，请移除后重试");
+    if (type !== "video" && !item.file.type.startsWith(`${referenceType}/`)) throw new Error("参考素材类型与当前模型不匹配，请移除后重试");
     const data = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       const abort = () => reader.abort();

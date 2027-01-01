@@ -11,6 +11,7 @@ export interface ToolField {
   max?: number;
   step?: number;
   options?: { label: string; value: string }[];
+  required?: boolean;
 }
 
 export interface MediaTool {
@@ -31,9 +32,14 @@ export interface MediaTool {
   attachmentLabel?: string;
   extraInput?: Pick<MediaTool, "accept" | "multiple" | "attachmentLabel">;
   sourceMimeTypes?: string[];
+  /** 是否需要当前节点的源素材；为 false 时可在空节点打开，且不把节点源素材传给工具。 */
+  requiresSource?: boolean;
   outputs?: MediaToolOutput[];
   menuField?: string;
   menuPresets?: { label: string; values: Record<string, string | number> }[];
+  /** 菜单中置灰显示，暂未实现的工具用 note 说明原因。 */
+  disabled?: boolean;
+  note?: string;
 }
 
 export interface MediaToolOutput {
@@ -43,6 +49,7 @@ export interface MediaToolOutput {
 
 export interface MediaToolResult extends MediaToolOutput {
   path: string;
+  voiceId?: string;
 }
 
 export interface MediaProcessingContext {

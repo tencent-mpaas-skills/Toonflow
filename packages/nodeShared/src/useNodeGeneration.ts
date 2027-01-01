@@ -13,7 +13,7 @@ export type NodeGenerationTask = {
   directory: string;
   canvasPath: string;
   nodeId: string;
-  mediaType: "image" | "video" | "audio";
+  mediaType: "image" | "video" | "audio" | "tool";
   providerId: string;
   modelId: string;
   state: "submitting" | NonNullable<NodeMediaTaskStatus["state"]>;
@@ -114,7 +114,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
 
   function ownsTask(task: NodeGenerationTask, context: NodePersistenceContext) {
     return task.nodeId === id && task.directory === context.directory && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task.taskId)
-      && ["image", "video", "audio"].includes(task.mediaType);
+      && ["image", "video", "audio", "tool"].includes(task.mediaType);
   }
 
   // ACT: 允许重试结果处理的节点保留整批已成功的任务，避免再次付费。其余失败即终态，卸载或画布已关闭时保留任务。
@@ -234,10 +234,11 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
       try {
         const result = mediaType === "image" ? await options.ai.generateImage(request as NodeImageRequest, requestSignal, requestOptions)
           : mediaType === "video" ? await options.ai.generateVideo(request as NodeVideoRequest, requestSignal, requestOptions)
+          : mediaType === "tool" ? await options.ai.generateTool(request as NodeAudioRequest, requestSignal, requestOptions)
           : await options.ai.generateAudio(request as NodeAudioRequest, requestSignal, requestOptions);
         checkTask(task, context);
         signal.throwIfAborted();
-        return result as Extract<NodeMediaResult, { mediaType: T }>[];
+        return result as unknown as Extract<NodeMediaResult, { mediaType: T }>[];
       } catch (error) {
         // 只有明确拒绝接单的响应才能释放任务；断线、超时、冲突和 5xx 仍须先按 ID 复查。
         if (task.state === "submitting" && (error as { mediaTaskRejected?: boolean })?.mediaTaskRejected === true) {
@@ -312,7 +313,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
       signal.throwIfAborted();
       for (const task of tasks) checkTask(task, context);
       const result = applied[0];
-      if (!result || result.mediaType !== tasks[0]!.mediaType) throw new Error("生成任务未返回对应的媒体结果");
+      if (!result || result.mediaType !== tasks[0]!.mediaType && !(tasks[0]!.mediaType === "tool" && result.mediaType === "audio")) throw new Error("生成任务未返回对应的媒体结果");
       if (result.mediaType === "image") outputs.value.image = { dataType: "IMAGE", value: { url: result.path, mimeType: result.mimeType } };
       else if (result.mediaType === "video") outputs.value.video = { dataType: "VIDEO", value: { url: result.path, mimeType: result.mimeType } };
       else outputs.value.audio = { dataType: "AUDIO", value: { url: result.path, mimeType: result.mimeType } };

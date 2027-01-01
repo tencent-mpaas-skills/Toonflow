@@ -96,7 +96,7 @@ const testProvider = shallowRef<MediaProvider>();
 const testSource = ref("");
 const testConfig = ref<Record<string, unknown>>({});
 let testLoading: AbortController | undefined;
-const modelTypes = { get image() { return translate("图片"); }, get video() { return translate("视频"); }, get audio() { return translate("音频"); }, get text() { return translate("文本"); } };
+const modelTypes = { get image() { return translate("图片"); }, get video() { return translate("视频"); }, get audio() { return translate("音频"); }, get tool() { return translate("工具"); }, get text() { return translate("文本"); } };
 const modeLabels: Record<string, string> = {
   singleImage: "单图参考", multiReference: "多图参考", startEndRequired: "首尾帧必填",
   endFrameOptional: "尾帧可选", startFrameOptional: "首帧可选",

@@ -15,7 +15,7 @@ export async function inspectProviderSource(source: string) {
     id: provider.id,
     label: provider.label,
     rules: provider.rules ?? [],
-    models: provider.models.filter(model => ["image", "video", "audio"].includes(model.type)),
+    models: provider.models.filter(model => ["image", "video", "audio", "tool"].includes(model.type)),
   };
 }
 
@@ -113,16 +113,16 @@ export async function runProviderSource(
     collectSecrets(provider.config);
     const model = provider.models.find(model => model.id === request.model);
     if (!model) throw new Error("模型已变更，请重新选择模型");
-    const method = model.type === "image" ? provider.generateImage : model.type === "video" ? provider.generateVideo : model.type === "audio" ? provider.generateAudio : undefined;
+    const method = model.type === "image" ? provider.generateImage : model.type === "video" ? provider.generateVideo : model.type === "audio" || model.type === "tool" ? provider.generateAudio : undefined;
     if (!method) throw new Error("供应商没有实现此模型的媒体生成方法");
-    const prompt = request[model.type === "audio" ? "text" : "prompt"];
+    const prompt = request[model.type === "audio" || model.type === "tool" ? "text" : "prompt"];
     if (typeof prompt !== "string" || !prompt.trim()) throw new Error("请输入提示词");
     const assets = await method.call(provider, request as unknown as ImageRequest & VideoRequest & AudioRequest);
     signal.throwIfAborted();
     if (!Array.isArray(assets) || !assets.length) throw new Error("供应商未返回媒体数组");
     let size = 0;
     const result = assets.map(asset => {
-      if (!asset || asset.mediaType !== model.type) throw new Error("返回的媒体类型与模型不一致");
+      if (!asset || !(asset.mediaType === model.type || model.type === "tool" && ["image", "video", "audio"].includes(asset.mediaType))) throw new Error("返回的媒体类型与模型不一致");
       if (asset.type === "url") {
         if (!/^https?:\/\//i.test(asset.url)) throw new Error("媒体结果需要 HTTP 或 HTTPS 地址");
         return asset;
@@ -133,7 +133,7 @@ export async function runProviderSource(
       else throw new Error("媒体结果格式无效");
       size += data.length;
       if (size > 44 * 1024 * 1024) throw new Error("调试预览的媒体总量不能超过 32 MB");
-      if (!data || !/^[a-zA-Z0-9+/]*={0,2}$/.test(data) || data.length % 4 === 1 || !asset.mimeType?.startsWith(`${model.type}/`)) throw new Error("媒体编码或 MIME 类型无效");
+      if (!data || !/^[a-zA-Z0-9+/]*={0,2}$/.test(data) || data.length % 4 === 1 || !asset.mimeType?.startsWith(`${asset.mediaType}/`)) throw new Error("媒体编码或 MIME 类型无效");
       return { mediaType: asset.mediaType, type: "base64" as const, data, mimeType: asset.mimeType };
     });
     send({ type: "result", assets: result, response: redact(result), duration: Math.round(performance.now() - startedAt) });

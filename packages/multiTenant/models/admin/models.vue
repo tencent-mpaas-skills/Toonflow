@@ -185,7 +185,7 @@ type ModelCircuitState = { routeId: string; target: ModelRouteTarget; failures: 
 type RouteForm = { publicId: string; label: string; type: ModelRoute["type"]; enabled: boolean; targets: ModelRouteTarget[]; circuit: ModelCircuit };
 const props = defineProps<{ request: AdminRequest; enabled: boolean; saving: boolean; creationUrl: string }>();
 const emit = defineEmits<{ sessionExpired: [] }>();
-const modelTypes = ["text", "image", "video", "audio"] as const;
+const modelTypes = ["text", "image", "video", "audio", "tool"] as const;
 const routes = ref<ModelRoute[]>([]);
 const availability = ref<AdminModelRouting["availability"]>(null);
 const unpricedCount = computed(() => routes.value.filter(route => route.enabled && availability.value?.[route.id] === "unpriced").length);
@@ -343,7 +343,7 @@ function circuitOf(route: Pick<ModelRoute, "id">, target: ModelRouteTarget) {
   const state = circuits.value.find(item => item.routeId === route.id && targetKey(item.target) === targetKey(target));
   return { open: !!state && state.openUntil > Date.now(), failures: state?.failures ?? 0 };
 }
-function typeLabel(type: ModelRoute["type"]) { return translate({ text: "文本", image: "图片", video: "视频", audio: "音频" }[type]); }
+function typeLabel(type: ModelRoute["type"]) { return translate({ text: "文本", image: "图片", video: "视频", audio: "音频", tool: "工具" }[type]); }
 function targetLabel(target: ModelRouteTarget["target"]) { return translate(target === "backend" ? "第三方模型" : "Toonflow 云端"); }
 function providerLabel(route: Pick<ModelRoute, "type">, target: ModelRouteTarget) {
   return availableByKey.value.get(catalogKey(route.type, target))?.providerLabel ?? target.providerId;

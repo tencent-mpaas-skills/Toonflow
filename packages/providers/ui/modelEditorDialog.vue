@@ -128,6 +128,7 @@ const modelTypes = [
   { value: "image", label: "图片" },
   { value: "video", label: "视频" },
   { value: "audio", label: "音频" },
+  { value: "tool", label: "工具" },
 ];
 const imageModes = [
   { value: "text", label: "文生图" },

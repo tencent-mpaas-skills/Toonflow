@@ -110,7 +110,7 @@ const onlyUnpriced = computed({
 const unpricedRows = computed(() => rows.value.filter(row => row.enabled && !row.price));
 const visible = computed(() => (onlyUnpriced.value ? unpricedRows.value : rows.value).filter(row =>
   [row.label, row.publicId].some(value => value.toLowerCase().includes(search.value.trim().toLowerCase()))));
-function typeName(type: ProductType) { return translate({ text: "文本", image: "图片", video: "视频", audio: "音频" }[type]); }
+function typeName(type: ProductType) { return translate({ text: "文本", image: "图片", video: "视频", audio: "音频", tool: "工具" }[type]); }
 function showError(cause: unknown) {
   if (controller.signal.aborted) return;
   if ((cause as { status?: number })?.status === 401) emit("sessionExpired");

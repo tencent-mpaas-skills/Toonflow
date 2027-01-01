@@ -60,3 +60,7 @@ export const audioGenerationSchema = z.strictObject({
   format: z.string().trim().min(1).max(64).optional(),
   sampleRate: z.number().int().positive().optional(),
 });
+
+export const toolGenerationSchema = audioGenerationSchema.extend({
+  videos: z.array(videoReference).max(64).optional(),
+});

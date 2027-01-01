@@ -81,7 +81,7 @@ export const platformModelService = {
   targetKey: getTargetKey,
   resolve: modelGateway.resolve, currentTerms: modelGateway.currentTerms,
   textCatalog: onEmpty => modelGateway.catalog(["text"], onEmpty),
-  mediaCatalog: onEmpty => withMediaMetadata(() => modelGateway.catalog(["image", "video", "audio"], onEmpty)),
+  mediaCatalog: onEmpty => withMediaMetadata(() => modelGateway.catalog(["image", "video", "audio", "tool"], onEmpty)),
   quote: modelGateway.quote, quoteRequest: modelGateway.quoteRequest,
   capture: modelGateway.capture, reserveSnapshot: modelGateway.reserveSnapshot, finalize: modelGateway.finalize, getCharge: modelGateway.getCharge,
   claimSubmission: modelGateway.claimSubmission,

@@ -90,7 +90,7 @@ export interface MediaModel {
   providerLabel: string;
   modelId: string;
   label: string;
-  type: "image" | "video" | "audio";
+  type: "image" | "video" | "audio" | "tool";
   tags?: { text: string; style: string }[];
   icon?: string;
   mode?: unknown;
@@ -142,7 +142,8 @@ export interface MediaGenerationRequest {
 export interface GeneratedMedia {
   path: string;
   mimeType: string;
-  mediaType: "image" | "video" | "audio";
+  mediaType: "image" | "video" | "audio" | "text";
+  voiceId?: string;
 }
 
 export interface MediaContext {

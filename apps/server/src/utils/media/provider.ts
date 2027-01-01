@@ -31,7 +31,7 @@ const providerRulesSchema = z.array(z.record(z.string(), z.json()));
 export const mediaModelsSchema = z.array(z.object({
   id: z.string().min(1).max(200).refine(value => !!value.trim()),
   label: z.string().min(1).max(200).refine(value => !!value.trim()),
-  type: z.enum(["text", "image", "video", "audio"]),
+  type: z.enum(["text", "image", "video", "audio", "tool"]),
   rules: providerRulesSchema.optional(),
   imageSizes: z.array(z.string()).optional(),
   imageRatios: z.array(z.string()).optional(),
@@ -642,7 +642,7 @@ export async function refreshMediaProviderModels(fileName: string, revision: str
     }).catchall(z.json()).optional(),
   })).max(2000) }).parse(await response.json());
   if (!result.data.length) throw new Error("未获取到媒体模型，保留原有列表");
-  const requestedType = z.enum(["text", "image", "video", "audio"]).safeParse(modelsUrl.searchParams.get("type"));
+  const requestedType = z.enum(["text", "image", "video", "audio", "tool"]).safeParse(modelsUrl.searchParams.get("type"));
   const models = result.data.map(({ modelInfo, ...model }) => {
     const id = model.id.trim();
     const previous = provider.models.find(item => item.id === id);

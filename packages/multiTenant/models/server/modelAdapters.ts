@@ -9,7 +9,7 @@ import { mediaModelsSchema, parseAccountProviderSources, validateMediaProviderSo
 import { imageRatioSchema } from "@toonflow/multi-tenant-scaffold/host/utils/media/schemas";
 import { readMediaMetadata } from "./providerAdapters";
 
-const mediaTypeSchema = z.enum(["image", "video", "audio"]);
+const mediaTypeSchema = z.enum(["image", "video", "audio", "tool"]);
 const cloudLanguageSchema = providerSchema.extend({ token: z.string().trim().min(1).max(16384).optional() })
   .transform(value => ({ ...value, apiKey: value.token ?? value.apiKey }))
   .pipe(providerSchema.refine(value => !!value.apiKey.trim()));
@@ -313,6 +313,6 @@ const mediaAdapter: ModelAdapter<MediaUpstream, MediaCapabilities, Cloud> = {
   },
 };
 
-export type ModelUpstreams = { text: TextUpstream; image: MediaUpstream; video: MediaUpstream; audio: MediaUpstream };
-export type ModelCapabilities = { text: TextCapabilities; image: MediaCapabilities; video: MediaCapabilities; audio: MediaCapabilities };
-export const modelAdapters = { text: textAdapter, image: mediaAdapter, video: mediaAdapter, audio: mediaAdapter };
+export type ModelUpstreams = { text: TextUpstream; image: MediaUpstream; video: MediaUpstream; audio: MediaUpstream; tool: MediaUpstream };
+export type ModelCapabilities = { text: TextCapabilities; image: MediaCapabilities; video: MediaCapabilities; audio: MediaCapabilities; tool: MediaCapabilities };
+export const modelAdapters = { text: textAdapter, image: mediaAdapter, video: mediaAdapter, audio: mediaAdapter, tool: mediaAdapter };

@@ -66,7 +66,7 @@ type MediaInput =
   | { type: "base64"; data: string; mimeType: string; name?: string }
   | { type: "binary"; data: Uint8Array; mimeType: string; name?: string };
 
-type MediaAsset = MediaInput & { mediaType: "image" | "video" | "audio" };
+type MediaAsset = MediaInput & { mediaType: "image" | "video" | "audio" | "text" };
 
 type MediaImageInfo = { width: number; height: number; format: string };
 type MediaImageResizeOptions = { width?: number; height?: number; format?: "jpeg" | "png" | "webp"; quality?: number };
@@ -185,6 +185,8 @@ type AudioRequest = MediaRequest & {
   audios?: (MediaInput & { text?: string })[];
   /** 音频创作参考图；数量以及能否与参考音频同传，由供应商按模型校验。 */
   images?: MediaInput[];
+  /** 工具类模型（type 为 tool）的视频输入，用于视频翻译配音等处理能力。 */
+  videos?: MediaInput[];
   /** 系统或已复刻的音色标识，由供应商映射到平台的音色参数。 */
   voice?: string;
   /** 语速倍率，1 为正常语速；供应商负责转换平台的语速刻度。 */

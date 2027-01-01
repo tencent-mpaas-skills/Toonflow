@@ -75,7 +75,7 @@ export function activeModelPrice(plan: PricePlan, now: number): ModelPrice {
   return plan.periods.find(period => inPeriod(period, time))?.price ?? plan.defaultPrice;
 }
 
-export const productTypeSchema = z.enum(["text", "image", "video", "audio"]);
+export const productTypeSchema = z.enum(["text", "image", "video", "audio", "tool"]);
 export type ProductType = z.infer<typeof productTypeSchema>;
 function supportsPrice(type: ProductType, price: ModelPrice) {
   if (type === "text") return price.mode === "perMillionTokens" || price.mode === "tieredTokens";

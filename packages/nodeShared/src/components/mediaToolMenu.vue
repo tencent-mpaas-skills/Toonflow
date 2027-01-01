@@ -136,8 +136,8 @@ const catalog = computed(() => {
     const item: CascadeMenuItem & { searchText: string } = { id: tool.id, label, icon: tool.icon, searchText };
     const states = requiredModels(tool).map(modelActionState);
     const state = states.find(item => item.disabled) ?? states.find(item => item.note) ?? {};
-    const { note } = state;
-    const disabled = (!mime.value && !props.importSource) || state.disabled;
+    const note = tool.disabled ? tool.note ?? state.note : state.note;
+    const disabled = tool.disabled || (!mime.value && !props.importSource && tool.requiresSource !== false) || state.disabled;
     if (presets?.length) {
       item.children = presets.map((preset, index) => {
         const id = `${tool.id}/${index}`;
@@ -252,7 +252,7 @@ async function select(id: string) {
       }
     }
   }
-  if (mime.value) {
+  if (mime.value || command.tool.requiresSource === false) {
     close();
     emit("select", { ...command, anchor });
     return;

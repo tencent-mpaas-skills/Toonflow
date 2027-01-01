@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { getModelReasoning, TextProvider } from "./provider";
 import type { MediaModel } from "../media/provider";
 
-export type ModelKind = "text" | "image" | "video" | "audio";
+export type ModelKind = "text" | "image" | "video" | "audio" | "tool";
 export type EmptyModelReporter = (type: ModelKind, reason: "unconfigured" | "disabled" | "unpriced" | "unavailable" | "mixed") => void;
 export type TextUpstream = { provider: TextProvider; model: TextProvider["models"][number] };
 export const textUpstreamSchema: z.ZodType<TextUpstream>;
@@ -11,7 +11,7 @@ type MediaSource = {
 };
 export const mediaUpstreamSchema: z.ZodType<MediaSource>;
 export type MediaUpstream = MediaSource & { model: MediaModel };
-export type PlatformUpstreams = { text: TextUpstream; image: MediaUpstream; video: MediaUpstream; audio: MediaUpstream };
+export type PlatformUpstreams = { text: TextUpstream; image: MediaUpstream; video: MediaUpstream; audio: MediaUpstream; tool: MediaUpstream };
 
 /** 对外模型的一条路由：宿主只读名称。路由对宿主是不透明的，从接入点拿到什么就原样交还什么，不自己拼。 */
 export type PlatformRoute = { id: string; label: string; type: ModelKind };

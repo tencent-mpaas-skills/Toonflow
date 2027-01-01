@@ -92,7 +92,8 @@ function typeLabel(value: string) {
   if (value === "text") return translate("文本");
   if (value === "image") return translate("图片");
   if (value === "video") return translate("视频");
-  return value === "audio" ? translate("音频") : value;
+  if (value === "audio") return translate("音频");
+  return value === "tool" ? translate("工具") : value;
 }
 
 function statusLabel(value: BillingCharge["status"]) {

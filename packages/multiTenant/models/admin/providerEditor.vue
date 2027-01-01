@@ -214,7 +214,7 @@ let sourceRead = 0;
 let headerKey = 0;
 
 function clone<T>(value: T): T { return JSON.parse(JSON.stringify(value)); }
-function modelTypeLabel(type: string) { return translate(type === "text" ? "文本" : type === "image" ? "图片" : type === "video" ? "视频" : "音频"); }
+function modelTypeLabel(type: string) { return translate(type === "text" ? "文本" : type === "image" ? "图片" : type === "video" ? "视频" : type === "tool" ? "工具" : "音频"); }
 
 function applyDescription(value: ProviderDescription) {
   description.value = clone(value);

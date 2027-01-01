@@ -28,7 +28,7 @@ export const modelRouteSchema = z.strictObject({
   id: z.uuid(),
   publicId: publicModelIdSchema.optional(),
   label: z.string().trim().min(1).max(128),
-  type: z.enum(["text", "image", "video", "audio"]),
+  type: z.enum(["text", "image", "video", "audio", "tool"]),
   enabled: z.boolean(),
   targets: z.array(modelRouteTargetSchema).min(1).max(10)
     .refine(targets => new Set(targets.map(getTargetKey)).size === targets.length, "转发目标不能重复"),

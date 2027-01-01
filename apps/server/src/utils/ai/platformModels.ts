@@ -11,7 +11,7 @@ import { isEnabled } from "@/utils/multiTenant/mode";
 // 对外模型解析成哪些转发目标、怎么报价、怎么预占与结算、怎么熔断，由当前请求绑定的模块版本提供。
 // 单机模式不经过这里，直接用本机配置的供应商。
 
-export type ModelKind = "text" | "image" | "video" | "audio";
+export type ModelKind = "text" | "image" | "video" | "audio" | "tool";
 export type EmptyModelReporter = (type: ModelKind, reason: "unconfigured" | "disabled" | "unpriced" | "unavailable" | "mixed") => void;
 type TextProvider = z.infer<typeof providerSchema>;
 /** 调用一个上游文本模型要用的内容：供应商连接配置与模型定义。 */
@@ -26,7 +26,7 @@ export const mediaUpstreamSchema = z.object({
   secretValues: z.array(z.string().min(1)).default([]),
 });
 export type MediaUpstream = z.infer<typeof mediaUpstreamSchema> & { model: z.infer<typeof mediaModelsSchema>[number] };
-export type PlatformUpstreams = { text: TextUpstream; image: MediaUpstream; video: MediaUpstream; audio: MediaUpstream };
+export type PlatformUpstreams = { text: TextUpstream; image: MediaUpstream; video: MediaUpstream; audio: MediaUpstream; tool: MediaUpstream };
 
 /** 对外模型的一条路由：宿主只读名称。路由对宿主是不透明的，从接入点拿到什么就原样交还什么，不自己拼。 */
 export type PlatformRoute = { id: string; label: string; type: ModelKind };

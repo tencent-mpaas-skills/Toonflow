@@ -203,7 +203,7 @@ function describe(transaction: BillingTransaction) {
   const source = transaction.source === "recharge" ? translate("充值订单") : transaction.source === "redeem" ? translate("兑换码")
     : transaction.source === "manual" ? translate("管理员增加") : "";
   const type = transaction.type === "text" ? translate("文本") : transaction.type === "image" ? translate("图片")
-    : transaction.type === "video" ? translate("视频") : transaction.type === "audio" ? translate("音频") : transaction.type;
+    : transaction.type === "video" ? translate("视频") : transaction.type === "audio" ? translate("音频") : transaction.type === "tool" ? translate("工具") : transaction.type;
   const member = transaction.memberId ? t`为 ${transaction.memberName || transaction.memberId} 代付` : "";
   return (transaction.kind === "credit" ? [source, transaction.note] : [member, type, transaction.label, transaction.note]).filter(Boolean).join(" · ");
 }

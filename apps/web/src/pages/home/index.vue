@@ -420,6 +420,9 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
     .homeSidebar {
       .sidebarPromotion { display: none; }
       .sidebarHeader {
+        // 只显示标识时去掉右侧给按钮预留的空位，避免标识被裁切。
+        padding-inline: 8px;
+
         .sidebarBrand {
           gap: 0;
 
@@ -472,13 +475,15 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
       display: flex;
       align-items: center;
       flex-shrink: 0;
-      height: 30px;
+      min-height: 30px;
       gap: 8px;
       margin-bottom: 24px;
-      padding: 0 8px;
+      // 右侧给收起按钮留出位置，长站点名不会和按钮重叠。
+      padding-inline: 8px 32px;
 
       .sidebarBrand {
         display: flex;
+        flex: 1;
         align-items: center;
         min-width: 0;
         gap: 9px;
@@ -495,12 +500,15 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
         }
 
         .brandName {
-          max-width: 150px;
+          flex: 1;
+          min-width: 0;
+          max-width: 100%;
           overflow: hidden;
-          text-overflow: ellipsis;
-          font-size: 20px;
+          font-size: 13px;
           font-weight: 600;
+          line-height: 1.2;
           letter-spacing: -0.5px;
+          text-overflow: ellipsis;
           white-space: nowrap;
           transition: max-width var(--sidebarMotion) ease, opacity var(--sidebarFade) ease;
         }
@@ -627,6 +635,9 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
     .homeSidebar {
       .sidebarPromotion { display: none; }
       .sidebarHeader {
+        // 只显示标识时去掉右侧给按钮预留的空位，避免标识被裁切。
+        padding-inline: 8px;
+
         .sidebarBrand {
           gap: 0;
 

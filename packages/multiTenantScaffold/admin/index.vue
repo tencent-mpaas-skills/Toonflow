@@ -595,20 +595,31 @@ onBeforeUnmount(() => {
       display: flex;
       align-items: center;
       flex-shrink: 0;
-      height: 36px;
+      min-height: 36px;
       margin-bottom: 14px;
-      // 收起按钮照首页侧栏叠在右侧、不占位，右边只留按钮的宽度：7 个字左右的站点名能完整显示，更长的显示省略号，悬停看全名。
+      // 收起按钮照首页侧栏叠在右侧、不占位，右边留出按钮宽度，长站点名不会和按钮重叠。
       padding-inline: 8px 36px;
 
       .sidebarBrand {
         display: flex;
+        flex: 1;
         align-items: center;
         gap: 9px;
         min-width: 0;
         overflow: hidden;
 
         .sidebarLogo { flex-shrink: 0; width: 30px; height: 30px; object-fit: contain; .dark &:not(.customLogo) { filter: invert(1); } }
-        .brandName { overflow: hidden; font-size: 20px; font-weight: 600; letter-spacing: -0.5px; text-overflow: ellipsis; white-space: nowrap; }
+        .brandName {
+          flex: 1;
+          min-width: 0;
+          overflow: hidden;
+          font-size: 13px;
+          font-weight: 600;
+          line-height: 1.2;
+          letter-spacing: -0.5px;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
       }
 
       .sidebarToggle {

@@ -254,7 +254,7 @@ function handleMenuCommand(command: "rename" | "reveal" | "toggleMaximize") {
 
 .appTitle {
   flex: none;
-  max-width: 160px;
+  max-width: 220px;
   overflow: hidden;
   font-size: 14px;
   font-weight: 600;

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getChannel } from "@/utils/channel";
 import type { Vendor, VendorKind } from "@/utils/channel/types";
 import { validateMediaProviderSource, validateTextProviderSource } from "@/utils/media/provider";
+import { tencentTokenHubMediaSource } from "@/utils/media/tencentTokenHubMediaSource";
 
 export const listSchema = z.strictObject({ kind: z.enum(["language", "media"]) });
 export const sourceSchema = listSchema.extend({ id: z.string().max(96).regex(/^[a-z][a-zA-Z0-9]*$/) });
@@ -36,12 +37,18 @@ const localVendors: Record<VendorKind, Vendor[]> = {
     updateTime: 1798761600000,
     version: "1.0.0",
   }],
-  media: [],
+  media: [{
+    id: "tencentTokenHub",
+    name: "Tencent TokenHub",
+    description: "腾讯云 TokenHub 内置媒体供应商，包含图片、视频、音频与 WAND 工具模型，填写 API Key 即可使用。",
+    updateTime: 1798761600000,
+    version: "2.0.0",
+  }],
 };
 
 const localSources: Record<VendorKind, Record<string, string>> = {
   language: { tencentTokenHub: tencentTokenHubSource },
-  media: {},
+  media: { tencentTokenHub: tencentTokenHubMediaSource },
 };
 
 export function getLocalVendors(kind: VendorKind): Vendor[] {

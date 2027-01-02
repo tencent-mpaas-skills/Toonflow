@@ -155,7 +155,8 @@ function publicRules(value: unknown, secrets: string[]) {
     props: z.object({ min: z.number().finite().optional(), max: z.number().finite().optional(), step: z.number().finite().positive().optional(),
       precision: z.number().int().min(0).max(10).optional(), multiple: z.boolean().optional(), clearable: z.boolean().optional(),
       placeholder: z.string().max(200).optional(), maxlength: z.number().int().positive().max(5000).optional(),
-      autocomplete: z.string().max(64).optional(), showPassword: z.boolean().optional() }).optional(),
+      autocomplete: z.string().max(64).optional(), showPassword: z.boolean().optional(),
+      type: z.enum(["text", "textarea", "password"]).optional(), rows: z.number().int().positive().max(20).optional() }).optional(),
   });
   return value.flatMap(item => {
     const parsed = schema.safeParse(item);

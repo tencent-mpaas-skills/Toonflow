@@ -25,7 +25,7 @@
         <teleport :to="promptEditor?.headerTarget || 'body'" :disabled="!promptEditor?.headerTarget">
           <referenceItem v-if="refList.length" v-model="refList" @preview="setReferencePreview" @remove="removeReference" />
         </teleport>
-        <promptInput ref="promptEditor" v-model="data.promptModel" v-model:text="data.prompt" :references="referenceMentions" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" :placeholder="promptPlaceholder" />
+        <promptInput v-if="!isPanelPromptModel" ref="promptEditor" v-model="data.promptModel" v-model:text="data.prompt" :references="referenceMentions" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" :placeholder="promptPlaceholder" />
         <teleport :to="promptEditor?.footerTarget || 'body'" :disabled="!promptEditor?.footerTarget">
           <div class="promptFooter">
             <modelSelect
@@ -144,6 +144,8 @@ const modelGroups = computed(() => groupNodeModels(models.value));
 // 音乐生成模型按 rules 中的 musicMode 声明多能力，隐藏 TTS 专用字段并改由本模型规则提供参数。
 const isMusicModel = computed(() => (selectedModel.value?.rules ?? []).some(rule => rule && typeof rule === "object" && (rule as { field?: unknown }).field === "musicMode"));
 const musicModeValue = computed(() => typeof data.value.other.musicMode === "string" ? data.value.other.musicMode : "");
+// 音乐生成模型的 prompt/lyrics 统一在模型参数面板中填写，不再使用主输入框。
+const isPanelPromptModel = computed(() => isMusicModel.value);
 const promptPlaceholder = computed(() => {
   if (!isMusicModel.value) return "描述您想要的音频效果或输入待朗读文本";
   const modelId = selectedModel.value?.modelId ?? "";

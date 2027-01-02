@@ -15,7 +15,15 @@ import type { NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
 
 const props = defineProps<{ rules?: NodeMediaModel["rules"]; disabled?: boolean }>();
 const other = defineModel<Record<string, unknown>>({ required: true });
-const formState = computed(() => ({ rules: formCreate.copyRules(props.rules ?? []), key: Symbol() }));
+const formState = computed(() => ({
+  // ACT: 下拉层不传送到 body，点击选项仍视为面板内部操作，避免外层设置浮层收起。
+  rules: formCreate.copyRules((props.rules ?? []).map(rule => {
+    if (!rule || typeof rule !== "object" || (rule as { type?: unknown }).type !== "select") return rule;
+    const item = rule as Record<string, unknown>;
+    return { ...item, props: { ...(item.props as Record<string, unknown> | undefined), teleported: false } };
+  }) as typeof props.rules),
+  key: Symbol(),
+}));
 const formOptions = computed<Options>(() => ({
   form: { labelPosition: "top", size: "small", disabled: props.disabled },
   appendValue: false,

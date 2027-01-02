@@ -112,8 +112,77 @@ const musicModeLabel = computed(() => {
   const value = other.value.musicMode;
   return rule?.options?.find(option => option.value === value)?.label ?? (typeof value === "string" ? value : "");
 });
+const modelId = computed(() => props.model?.modelId ?? "");
+const isMinimaxMusic = computed(() => isMusic.value && modelId.value.startsWith("minimax-music"));
+const isMurekaMusic = computed(() => isMusic.value && modelId.value.startsWith("mureka-music"));
+const isWandMusic = computed(() => isMusic.value && modelId.value === "wand-vega-music-1.0");
+const musicMode = computed(() => typeof other.value.musicMode === "string" ? other.value.musicMode : "");
+const remakeType = computed(() => typeof other.value.remakeType === "string" ? other.value.remakeType : "");
+function musicFieldVisible(field: string): boolean {
+  if (isMinimaxMusic.value) {
+    const mode = musicMode.value || "auto";
+    if (field === "lyrics") return mode === "custom";
+    return true;
+  }
+  if (isMurekaMusic.value) {
+    const mode = musicMode.value || "prompt";
+    if (field === "lyrics") return mode === "lyrics";
+    if (field === "styles") return mode === "prompt";
+    if (field === "gender") return mode === "lyrics";
+    if (field === "n") return mode !== "instrumental";
+    return true;
+  }
+  if (isWandMusic.value) {
+    const mode = musicMode.value || "prompt_to_song";
+    if (field === "remakeType") return mode === "remake";
+    if (field === "lyrics") return mode === "lyrics_to_song" || (mode === "remake" && (remakeType.value === "remix" || remakeType.value === "adapt"));
+    if (field === "gender") return mode === "lyrics_to_song";
+    if (field === "duration") return mode === "sound_effect" || mode === "timed_music";
+    if (field === "instrumental") return mode === "timed_music";
+    if (field === "vocalReference" || field === "melodyReference") return mode === "remake" && remakeType.value === "edit";
+    return true;
+  }
+  return true;
+}
 const hasVoiceRule = computed(() => (props.model?.rules ?? []).some(isVoiceRule));
-const formRules = computed(() => (props.model?.rules ?? []).filter(rule => !isVoiceRule(rule)));
+const formRules = computed(() => {
+  const rules: NonNullable<NodeMediaModel["rules"]> = [];
+  for (const rule of props.model?.rules ?? []) {
+    if (isVoiceRule(rule)) continue;
+    const field = (rule as { field?: unknown } | undefined)?.field;
+    if (typeof field === "string" && !musicFieldVisible(field)) continue;
+    if (isWandMusic.value && field === "duration") {
+      const props_ = (rule as { props?: Record<string, unknown> }).props ?? {};
+      rules.push({ ...(rule as Record<string, unknown>), props: { ...props_, max: musicMode.value === "sound_effect" ? 30 : 600 } });
+      continue;
+    }
+    if (isMurekaMusic.value && field === "prompt") {
+      const props_ = (rule as { props?: Record<string, unknown> }).props ?? {};
+      const maxlength = (musicMode.value || "prompt") === "prompt" ? 2000 : 1024;
+      rules.push({ ...(rule as Record<string, unknown>), props: { ...props_, maxlength } });
+      continue;
+    }
+    rules.push(rule);
+  }
+  return rules;
+});
+// 切换创作模式/能力时，把当前隐藏字段恢复为模型默认值，避免残留参数导致供应商校验失败。
+watch([musicMode, remakeType, () => props.model?.modelId], () => {
+  const rules = props.model?.rules ?? [];
+  if (!rules.length) return;
+  const next = { ...other.value };
+  let changed = false;
+  for (const rule of rules) {
+    if (isVoiceRule(rule)) continue;
+    const item = rule as { field?: unknown; value?: unknown } | undefined;
+    if (!item || typeof item.field !== "string" || musicFieldVisible(item.field)) continue;
+    if (JSON.stringify(next[item.field]) !== JSON.stringify(item.value)) {
+      next[item.field] = item.value;
+      changed = true;
+    }
+  }
+  if (changed) other.value = next;
+}, { immediate: true, flush: "sync" });
 const voiceIdValue = computed(() => typeof other.value.voiceId === "string" ? other.value.voiceId : "");
 const formValue = computed(() => {
   const { voiceId: _voiceId, ...rest } = other.value;

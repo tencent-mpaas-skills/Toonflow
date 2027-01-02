@@ -5,4 +5,5 @@ type Kind = z.ZodType<VendorKind>;
 export const listSchema: z.ZodObject<{ kind: Kind }>;
 export const sourceSchema: z.ZodObject<{ kind: Kind; id: z.ZodString }>;
 export function getLocalVendors(kind: VendorKind): Vendor[];
+export function downloadSource(url: string, signal?: AbortSignal): Promise<string>;
 export function getSource(id: string, kind: VendorKind, signal?: AbortSignal): Promise<{ source: string; provider: { id: string; label: string } }>;

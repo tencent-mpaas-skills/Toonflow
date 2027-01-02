@@ -1,8 +1,10 @@
 import { t } from "@/lib/i18n";
 import { z } from "zod";
-import { getProviderBaseUrl } from "@/utils/ai/provider";
+import { fetchedModelIconSchema } from "@/utils/ai/modelIcon";
+import { getProviderBaseUrl, modelUpstreamPriceSchema } from "@/utils/ai/provider";
+import type { ProviderModelPrice } from "@toonflow/providers/model";
 
-type ProviderModel = { id: string; label: string; contextWindow?: number; maxOutputTokens?: number };
+type ProviderModel = { id: string; label: string; icon?: string; contextWindow?: number; maxOutputTokens?: number; upstreamPrice?: ProviderModelPrice };
 type RawModel = Record<string, unknown>;
 
 const nonTextModelPattern = /(image|video|audio|speech|tts|asr|music|embedding|embed|rerank|3d|voice|dubbing|avatar|ocr|translat|paint|drawing)/i;
@@ -84,10 +86,14 @@ export async function fetchProviderModels({ apiUrl, protocol, apiKey, headers: c
     for (const item of selectTextModels(result.data)) {
       const id = typeof item.id === "string" ? item.id.trim() : "";
       if (!id) throw new Error("获取到的模型列表包含无效的模型 ID，无法正常加载。");
+      const icon = fetchedModelIconSchema.safeParse(item.icon).data;
+      const upstreamPrice = modelUpstreamPriceSchema.safeParse(item.upstreamPrice).data;
       const { contextWindow, maxOutputTokens } = modelLimits(item);
       models.set(id, { id, label: modelLabel(item, id),
         ...(contextWindow !== undefined ? { contextWindow } : {}),
-        ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}) });
+        ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+        ...(icon ? { icon } : {}),
+        ...(upstreamPrice?.mode === "perMillionTokens" && !models.has(id) ? { upstreamPrice } : {}) });
     }
     const cursor = protocol === "anthropic-messages" && result.has_more ? result.last_id : undefined;
     if (protocol === "anthropic-messages" && result.has_more && !cursor) throw new Error("模型列表缺少分页游标，无法继续获取后续模型。");

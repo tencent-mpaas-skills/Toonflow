@@ -18,6 +18,7 @@ import { audioEffects, audioGroups, clipTool, runAudioTool, speedTool, splitTool
 import { voiceCloneTools } from "../audioVoiceClone";
 import { voiceDesignTools } from "../audioVoiceDesign";
 import { speechRecognitionTools } from "../audioSpeechRecognition";
+import { wandAudioTools, runWandAudioTool } from "../audioWandTools";
 import { audioPresets } from "../audioPresets";
 import { readAudioCuts } from "../audioProcessing";
 import { processSpeechTool, separateAudio, separationTool, speechTools } from "../audioSeparation";
@@ -48,6 +49,7 @@ function withAudioEditor(tool: MediaTool): MediaTool {
   return { ...tool, icon: icons[tool.id], presets, editor: audioEffectEditor };
 }
 const tools = computed<MediaTool[]>(() => [
+  ...wandAudioTools,
   ...audioEffects.map(withAudioEditor),
   ...audioSourceTools.map(tool => tool.id === "remove-silence" ? { ...tool, group: audioGroups.timeline, editor: audioEffectEditor }
     : tool.id === "audio-waveform-video" ? { ...tool, editor: waveformVideoEditor } : tool),
@@ -173,6 +175,8 @@ async function runVoiceDesign(context: MediaToolContext): Promise<MediaToolResul
 }
 
 const runTool: MediaToolRunner = async (id, context) => {
+  const wandAudioTool = wandAudioTools.find(tool => tool.id === id);
+  if (wandAudioTool) return runWandAudioTool(wandAudioTool, context, ai);
   if (id === "browserTranscribe") return runBrowserTranscribe(context);
   if (id === "wandHyAsr") return runHyAsr(context);
   if (id === "wandAsr") return runWandAsr(context);

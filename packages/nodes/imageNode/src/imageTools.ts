@@ -12,10 +12,12 @@ import imageDepthEditor from "./components/imageDepthEditor.vue";
 import materialNormalEditor from "./components/materialNormalEditor.vue";
 import { imageAlignmentTool, runImageAlignment } from "./imageAlignment";
 import { imageProductionTools, runProductionImage } from "./imageProductionTools";
+import { wandImageTools, runWandImageTool } from "./imageWandTools";
 import { runImageModel } from "./imageModels";
 import { getSequenceFrame, imageTypes, imageSequenceTools, sequenceRatio } from "./imageSequenceTools";
 
 export const imageTools: MediaTool[] = markMessages<MediaTool[]>([
+  ...wandImageTools,
   { id: "realEsrgan", modelId: "realEsrgan", label: "高清放大", icon: IconZoomScan, sourceMimeTypes: imageTypes,
     editor: imageUpscaleEditor, fields: [{ key: "scale", label: "放大倍数", type: "number", min: 2, max: 4, value: 4 }] },
   { id: "migan", modelId: "migan", label: "擦除物体", icon: IconEraser, group: "修图", sourceMimeTypes: imageTypes,
@@ -32,10 +34,14 @@ export const imageTools: MediaTool[] = markMessages<MediaTool[]>([
   ...imageSequenceTools.map(tool => ({ ...tool, get label() { return tool.label; }, editor: imageSequenceEditor })),
 ]);
 
-export async function runImageTool(id: string, context: MediaToolContext): Promise<MediaToolResult[]> {
+export async function runImageTool(id: string, context: MediaToolContext, ai?: ReturnType<typeof import("@toonflow/nodes-scaffold/nodeAi").useNodeAi>): Promise<MediaToolResult[]> {
   const { workspace, source, attachments, signal, outputDirectory, values } = context;
   const tool = imageTools.find(item => item.id === id);
   if (!tool) throw new Error("未知的图片工具");
+  if (wandImageTools.some(item => item.id === id)) {
+    if (!ai) throw new Error("图片节点 AI 能力不可用，请重新打开工具");
+    return runWandImageTool(tool, context, ai);
+  }
   if (id === imageAlignmentTool.id) return runImageAlignment(context);
   if (imageProductionTools.includes(tool)) return runProductionImage(tool, context);
   if (id === "normalMap") {

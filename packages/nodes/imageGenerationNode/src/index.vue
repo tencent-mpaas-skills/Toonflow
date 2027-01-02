@@ -116,7 +116,7 @@
       </el-card>
     </template>
   </nodeSkeleton>
-  <mediaToolDialog v-if="toolsMounted" ref="toolDialog" :file="outputFile" :src="imagePreviewUrl" :disabled="toolsDisabled" :run="runImageTool" />
+  <mediaToolDialog v-if="toolsMounted" ref="toolDialog" :file="outputFile" :src="imagePreviewUrl" :disabled="toolsDisabled" :run="runNodeImageTool" />
   <imageLighting v-if="lightingVisible" ref="lighting" :src="imagePreviewUrl" :source="outputFile" :target="lightingTarget" :disabled="generating || deleting || uploading || gridSplit?.splitting" @close="lightingVisible = false" />
   <imageMultiAngle v-if="multiAngleVisible" ref="multiAngle" :src="imagePreviewUrl" :source="outputFile" :target="multiAngleTarget" :disabled="generating || deleting || uploading || gridSplit?.splitting" @close="multiAngleVisible = false" />
   <imagePanorama v-if="toolsMounted" ref="panorama" :src="imagePreviewUrl" :source="outputFile" :disabled="generating || deleting || uploading || editor?.busy || lighting?.generating || multiAngle?.generating || gridSplit?.splitting" @open="openPanorama" />
@@ -429,6 +429,10 @@ nodeEvent.on("delete", async () => {
     deleting.value = false;
   }
 });
+
+function runNodeImageTool(id: string, context: Parameters<typeof runImageTool>[1]) {
+  return runImageTool(id, context, ai);
+}
 
 function openTool(choice: MediaToolSelection) {
   if (toolsDisabled.value || toolDialog.value?.busy || !outputFile.value) return;

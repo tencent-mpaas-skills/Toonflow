@@ -74,7 +74,7 @@
     </template>
   </nodeSkeleton>
   <imageResultComparison v-if="comparison && compareVisible" :original="comparison.original" :result="imagePreviewUrl" @close="compareVisible = false" />
-  <mediaToolDialog v-if="toolsMounted" ref="toolDialog" :file="outputFile" :src="imagePreviewUrl" :disabled="toolsDisabled" :run="runImageTool" />
+  <mediaToolDialog v-if="toolsMounted" ref="toolDialog" :file="outputFile" :src="imagePreviewUrl" :disabled="toolsDisabled" :run="runNodeImageTool" />
   <imageInpaintPrompt v-if="editor?.mode === 'inpaint'" ref="inpaintPrompt" :target="inpaintTarget" :createDraft="createInpaint" :disabled="uploading" />
   <imageLighting v-if="lightingVisible" ref="lighting" :src="imagePreviewUrl" :source="outputFile" :target="lightingTarget" :disabled="uploading || gridSplit?.splitting" @close="lightingVisible = false" />
   <imageMultiAngle v-if="multiAngleVisible" ref="multiAngle" :src="imagePreviewUrl" :source="outputFile" :target="multiAngleTarget" :disabled="uploading || gridSplit?.splitting" @close="multiAngleVisible = false" />
@@ -117,7 +117,7 @@ defineOptions({
     { id: "image", type: "source", dataType: "IMAGE", label: "图片输出" },
   ] satisfies NodeHandle[],
 });
-const { node, nodeProps, outputs, nodeEvent, files, updateNodeInternals } = useNode({
+const { node, nodeProps, outputs, nodeEvent, files, ai, updateNodeInternals } = useNode({
   label: "图片",
 });
 const { task, preview } = useMediaToolResult(node.id, "image");
@@ -200,6 +200,10 @@ nodeTools.register({
     }
   },
 });
+
+function runNodeImageTool(id: string, context: Parameters<typeof runImageTool>[1]) {
+  return runImageTool(id, context, ai);
+}
 
 function openTool(choice: MediaToolSelection) {
   if (toolsDisabled.value || toolDialog.value?.busy || !outputFile.value) return;

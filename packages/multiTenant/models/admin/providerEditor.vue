@@ -88,11 +88,16 @@
               </el-form-item>
               <div class="modelHeader">
                 <el-text tag="strong">{{ translate("模型列表") }} <el-text type="info">{{ models.length }}</el-text></el-text>
-                <el-button size="small" :icon="IconPlus" :disabled="busy || !presetReady" @click="editModel()">{{ translate("添加模型") }}</el-button>
+                <span class="modelActions">
+                  <el-button v-if="kind === 'text'" size="small" :icon="IconRefresh" :loading="fetchingModels" :disabled="busy || !presetReady" @click="fetchModelsFromApi">{{ translate("获取模型") }}</el-button>
+                  <el-button size="small" :icon="IconPlus" :disabled="busy || !presetReady" @click="editModel()">{{ translate("添加模型") }}</el-button>
+                </span>
               </div>
               <el-table v-if="models.length" class="modelList" :data="models" rowKey="id" :aria-label="translate('模型列表')">
                 <el-table-column prop="id" :label="translate('模型 ID')" minWidth="220" showOverflowTooltip />
                 <el-table-column prop="label" :label="translate('显示名称')" minWidth="180" showOverflowTooltip />
+                <el-table-column v-if="kind === 'text'" prop="contextWindow" :label="translate('上下文窗口')" width="120" />
+                <el-table-column v-if="kind === 'text'" prop="maxOutputTokens" :label="translate('最大输出 Token')" width="140" />
                 <el-table-column v-if="kind === 'media'" :label="translate('类型')" width="80"><template #default="{ row }">{{ modelTypeLabel(row.type) }}</template></el-table-column>
                 <el-table-column :label="translate('操作')" width="80" align="right"><template #default="{ $index }"><el-button link type="primary" :disabled="busy || !presetReady" @click="editModel($index)">{{ translate("编辑") }}</el-button></template></el-table-column>
               </el-table>
@@ -124,20 +129,21 @@
 
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from "vue";
-import { translate } from "@toonflow/i18n/vue";
+import { t, translate } from "@toonflow/i18n/vue";
 import { modelIcon } from "@toonflow/model-icons";
-import { IconFolderOpen, IconPlus, IconTrash } from "@tabler/icons-vue";
-import { ElAlert, ElButton, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElOption, ElScrollbar, ElSegmented, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag, ElText } from "element-plus";
+import { IconFolderOpen, IconPlus, IconRefresh, IconTrash } from "@tabler/icons-vue";
+import { ElAlert, ElButton, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage, ElOption, ElScrollbar, ElSegmented, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag, ElText } from "element-plus";
 import formCreate, { readValidatedForm, type Api, type Options } from "@toonflow/forms";
 import { copyProviderRules } from "@toonflow/provider-web/providerRules";
 import modelEditor from "@toonflow/provider-web/modelEditor";
 import type { MediaProviderModel } from "@toonflow/provider-web/types";
 import { readmeRendererKey } from "@toonflow/multi-tenant-scaffold/admin/types";
-import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderPreset } from "./providerTypes";
+import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderModelConnection, ProviderPreset, ProviderTextModel } from "./providerTypes";
 import "element-plus/es/components/alert/style/css";
 import "element-plus/es/components/button/style/css";
 import "element-plus/es/components/dialog/style/css";
 import "element-plus/es/components/input-number/style/css";
+import "element-plus/es/components/message/style/css";
 import "element-plus/es/components/scrollbar/style/css";
 import "element-plus/es/components/segmented/style/css";
 import "element-plus/es/components/tab-pane/style/css";
@@ -155,6 +161,7 @@ const props = defineProps<{
   inspect: (input: ProviderInspection, signal: AbortSignal) => Promise<ProviderDescription>;
   listPresets: (kind: ProviderKind, signal: AbortSignal) => Promise<ProviderPreset[]>;
   getPresetSource: (kind: ProviderKind, id: string, signal: AbortSignal) => Promise<string>;
+  fetchModels: (input: ProviderModelConnection, signal: AbortSignal) => Promise<ProviderTextModel[]>;
 }>();
 const visible = defineModel<boolean>({ default: false });
 const emit = defineEmits<{ save: [provider: ProviderConfiguration] }>();
@@ -193,9 +200,10 @@ const formApi = shallowRef<Api>();
 const headerRows = ref<{ key: number; name: string; value: string }[]>([]);
 const textConnection = ref({ apiUrl: "", apiKey: "", protocol: "openai-completions" });
 const inspecting = ref(false);
+const fetchingModels = ref(false);
 const localError = ref("");
 const validating = ref(false);
-const busy = computed(() => props.saving || inspecting.value || validating.value);
+const busy = computed(() => props.saving || inspecting.value || validating.value || fetchingModels.value);
 const loadingPreset = computed(() => presetsLoading.value || presetSourceLoading.value || inspecting.value);
 const presetReady = computed(() => method.value !== "preset" || !presetsLoading.value && !presetSourceLoading.value && !!presetId.value && sourcePresetId.value === presetId.value);
 const inspected = computed(() => !!description.value && source.value.trim() === inspectedSource.value.trim());
@@ -209,6 +217,7 @@ const modelError = ref("");
 let inspectionRequest: AbortController | undefined;
 let presetsRequest: AbortController | undefined;
 let presetSourceRequest: AbortController | undefined;
+let modelsRequest: AbortController | undefined;
 let textModelExtra: Record<string, unknown> = {};
 let sourceRead = 0;
 let headerKey = 0;
@@ -233,6 +242,7 @@ function applyDescription(value: ProviderDescription) {
 function resetDraft() {
   stopInspection();
   stopPresetRequests();
+  stopModelFetch();
   sourceRead++;
   localError.value = "";
   fileName.value = "";
@@ -380,8 +390,7 @@ async function inspectSource(nextModels?: MediaProviderModel[]) {
 }
 
 function editModel(index?: number) {
-  if (busy.value || !presetReady.value) return;
-  editingIndex.value = index;
+  if (busy.value || !presetReady.value) return;  editingIndex.value = index;
   if (props.kind === "media") { mediaEditorVisible.value = true; return; }
   const model = index === undefined ? undefined : models.value[index];
   const original: Partial<MediaProviderModel> = model ?? {};
@@ -413,6 +422,61 @@ async function saveMediaModel(model: MediaProviderModel) {
   await inspectSource(next);
 }
 
+// 文本供应商从 /models 动态获取模型列表，过滤非文本模型并回填上下文窗口与最大输出 Token。
+async function fetchModelsFromApi() {
+  if (busy.value || !presetReady.value) return;
+  localError.value = "";
+  let connection: ProviderModelConnection;
+  try {
+    const config = currentConfig();
+    const apiUrl = typeof config.apiUrl === "string" ? config.apiUrl.trim() : "";
+    if (!apiUrl) throw new Error(translate("请填写接口地址"));
+    const headers = config.headers && typeof config.headers === "object" ? config.headers as Record<string, string> : undefined;
+    connection = {
+      apiUrl,
+      protocol: typeof config.protocol === "string" ? config.protocol : "openai-completions",
+      apiKey: typeof config.apiKey === "string" ? config.apiKey : "",
+      ...(headers ? { headers } : {}),
+    };
+  } catch (cause) {
+    localError.value = cause instanceof Error ? cause.message : translate("获取模型列表失败");
+    return;
+  }
+  modelsRequest?.abort();
+  const request = new AbortController();
+  modelsRequest = request;
+  fetchingModels.value = true;
+  try {
+    const fetched = await props.fetchModels(connection, request.signal);
+    if (request.signal.aborted || !visible.value) return;
+    const existing = new Map(models.value.map(model => [model.id, model]));
+    for (const item of fetched) {
+      const id = item?.id?.trim();
+      if (!id) continue;
+      const label = item.label?.trim() || id;
+      const current = existing.get(id);
+      if (current) {
+        current.label = label;
+        if (typeof item.contextWindow === "number") current.contextWindow = item.contextWindow;
+        if (typeof item.maxOutputTokens === "number") current.maxOutputTokens = item.maxOutputTokens;
+        if (!current.type) current.type = "text";
+      } else {
+        const model: MediaProviderModel = { id, label, type: "text",
+          ...(typeof item.contextWindow === "number" ? { contextWindow: item.contextWindow } : {}),
+          ...(typeof item.maxOutputTokens === "number" ? { maxOutputTokens: item.maxOutputTokens } : {}) };
+        models.value.push(model);
+        existing.set(id, model);
+      }
+    }
+    if (fetched.length) ElMessage.success(t`已获取 ${fetched.length} 个文本模型`);
+    else ElMessage.info(translate("未获取到文本模型"));
+  } catch (cause) {
+    if (!request.signal.aborted) localError.value = cause instanceof Error ? cause.message : translate("获取模型列表失败");
+  } finally {
+    if (modelsRequest === request) { modelsRequest = undefined; fetchingModels.value = false; }
+  }
+}
+
 async function saveProvider() {
   if (busy.value || !presetReady.value) return;
   validating.value = true;
@@ -434,7 +498,8 @@ async function saveProvider() {
 }
 
 function stopInspection() { const pending = inspectionRequest; inspectionRequest = undefined; inspecting.value = false; pending?.abort(); }
-function closeEditor() { stopInspection(); stopPresetRequests(); sourceRead++; formApi.value = undefined; mediaEditorVisible.value = textEditorVisible.value = false; draft.value.config = {}; formValues.value = {}; textConnection.value.apiKey = ""; headerRows.value = []; }
+function stopModelFetch() { const pending = modelsRequest; modelsRequest = undefined; fetchingModels.value = false; pending?.abort(); }
+function closeEditor() { stopInspection(); stopPresetRequests(); stopModelFetch(); sourceRead++; formApi.value = undefined; mediaEditorVisible.value = textEditorVisible.value = false; draft.value.config = {}; formValues.value = {}; textConnection.value.apiKey = ""; headerRows.value = []; }
 onBeforeUnmount(closeEditor);
 </script>
 
@@ -458,6 +523,7 @@ onBeforeUnmount(closeEditor);
     }
     .formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
     .el-select { width: 100%; }
+    .modelActions { display: inline-flex; align-items: center; gap: 8px; }
     .requestHeaders .headersEditor {
       width: 100%;
 

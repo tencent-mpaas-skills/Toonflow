@@ -91,7 +91,7 @@
         <el-button type="primary" nativeType="submit" form="providerCloudForm" :loading="cloudSaving" :disabled="busy || !loginReady">{{ translate("登录并同步") }}</el-button>
       </template>
     </el-dialog>
-    <providerEditor v-model="editorVisible" :kind="editorKind" :initial="editingProvider" :saving="saving" :error="editorError" :inspect="inspectProvider" :listPresets="listPresets" :getPresetSource="getPresetSource" @save="saveProvider" />
+    <providerEditor v-model="editorVisible" :kind="editorKind" :initial="editingProvider" :saving="saving" :error="editorError" :inspect="inspectProvider" :listPresets="listPresets" :getPresetSource="getPresetSource" :fetchModels="fetchProviderModels" @save="saveProvider" />
   </article>
 </template>
 
@@ -102,7 +102,7 @@ import { IconPencil, IconPlus, IconRefresh, IconSearch } from "@tabler/icons-vue
 import toonflowLogo from "@toonflow/assets/logo.svg";
 import { ElAlert, ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElSpace, ElTabPane, ElTabs, ElTag, ElText, vLoading } from "element-plus";
 import providerEditor from "./providerEditor.vue";
-import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderPreset } from "./providerTypes";
+import type { ProviderConfiguration, ProviderDescription, ProviderInspection, ProviderKind, ProviderModelConnection, ProviderPreset, ProviderTextModel } from "./providerTypes";
 import type { ManagedModelProvider, ProviderConfigurationSnapshot } from "../config";
 import type { AdminRequest } from "@toonflow/multi-tenant-scaffold/admin/types";
 import routeLink from "@toonflow/multi-tenant-scaffold/admin/routeLink";
@@ -155,8 +155,8 @@ const search = ref("");
 const tabProviders = computed(() => providers.value.filter(provider => provider.kind === activeTab.value));
 const keyword = computed(() => search.value.trim().toLocaleLowerCase());
 const matches = (value: string) => value.toLocaleLowerCase().includes(keyword.value);
-const showOfficial = computed(() => matches("Toonflow") || matches(translate("官方"))
-  || cloudModels.value.some(item => item.target === "toonflowCloud" && (item.type === "text") === (activeTab.value === "text") && (matches(item.modelId) || matches(item.label))));
+// 隐藏 Toonflow 官方供应商行。
+const showOfficial = computed(() => false);
 const visibleProviders = computed(() => tabProviders.value.filter(item => matches(item.id) || matches(item.label)
   || item.models.some(model => matches(model.id) || matches(model.label))));
 const cloudModelCount = computed(() => cloudModels.value.filter(item => item.target === "toonflowCloud" && (item.type === "text") === (activeTab.value === "text")).length);
@@ -267,6 +267,11 @@ async function getPresetSource(kind: ProviderKind, id: string, signal: AbortSign
     const result = await props.request<{ source: string }>({ method: "GET", url: "/api/multiTenant/models/providers/builtin/source", params: { kind: kind === "text" ? "language" : kind, id }, signal });
     return result.source;
   } catch (cause) { throw new Error(errorMessage(cause, translate("读取供应商代码失败")), { cause }); }
+}
+
+async function fetchProviderModels(input: ProviderModelConnection, signal: AbortSignal) {
+  try { return await props.request<ProviderTextModel[]>({ method: "POST", url: "/api/multiTenant/models/providers/models", data: input, signal }); }
+  catch (cause) { throw new Error(errorMessage(cause, translate("获取模型列表失败")), { cause }); }
 }
 
 async function saveProvider(provider: ProviderConfiguration) {

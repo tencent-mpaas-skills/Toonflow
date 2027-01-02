@@ -28,3 +28,15 @@ export type ProviderInspection = {
   config: Record<string, unknown>;
   models?: MediaProviderModel[];
 };
+export type ProviderTextModel = {
+  id: string;
+  label: string;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+};
+export type ProviderModelConnection = {
+  apiUrl: string;
+  protocol: string;
+  apiKey?: string;
+  headers?: Record<string, string>;
+};

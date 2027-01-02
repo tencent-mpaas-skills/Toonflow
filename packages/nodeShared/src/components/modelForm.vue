@@ -21,7 +21,7 @@ const formState = computed(() => ({
     if (!rule || typeof rule !== "object" || (rule as { type?: unknown }).type !== "select") return rule;
     const item = rule as Record<string, unknown>;
     return { ...item, props: { ...(item.props as Record<string, unknown> | undefined), teleported: false } };
-  }) as typeof props.rules),
+  }) as NonNullable<typeof props.rules>),
   key: Symbol(),
 }));
 const formOptions = computed<Options>(() => ({

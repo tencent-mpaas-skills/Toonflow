@@ -4,7 +4,7 @@ import { computed, inject } from "vue";
 import type { Node } from "@vue-flow/core";
 
 import type { MediaProcessingContext, MediaTool, MediaToolResult } from "./mediaToolTypes";
-export type { MediaTool, ToolField, MediaToolOutput, MediaToolResult } from "./mediaToolTypes";
+export type { MediaTool, ToolField, ToolFormRule, MediaToolOutput, MediaToolResult } from "./mediaToolTypes";
 
 export interface MediaToolSelection {
   tool: MediaTool;

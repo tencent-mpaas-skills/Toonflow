@@ -231,6 +231,49 @@ function handleSenderKeydown(event: KeyboardEvent) {
   }
 }
 
+function mentionSourceKey(mention: AgentMention) {
+  return mention.source.kind === "canvas"
+    ? `canvas:${mention.source.canvasId}:${mention.source.nodeId}:${mention.source.outputId ?? ""}`
+    : `asset:${mention.source.path}`;
+}
+
+async function addMentions(mentions: AgentMention[]) {
+  const instance = sender;
+  if (!instance || locked.value || !props.active) return false;
+  if (running.value) {
+    ElMessage.warning("生成期间仅支持发送文字，请在本轮结束后再添加引用");
+    return false;
+  }
+  const existingKeys = new Set(draftMentions.value.map(mentionSourceKey));
+  const next = mentions.filter(mention => !existingKeys.has(mentionSourceKey(mention)));
+  if (!next.length) {
+    ElMessage.info("该节点已在对话框中");
+    return true;
+  }
+  const currentIds = new Set(instance.getTagData().mention.map(item => item.id));
+  if (currentIds.size + next.length > 20) {
+    ElMessage.warning("每条消息最多提及 20 个输出或素材");
+    return false;
+  }
+  insertingMentions = true;
+  try {
+    instance.focus("last");
+    for (const mention of next) {
+      if (sender !== instance || locked.value || !props.active) return false;
+      draftMentions.value.push(mention);
+      await instance.setMention({ id: mention.id, name: mentionName(mention) });
+    }
+    return true;
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "添加提及失败");
+    return false;
+  } finally {
+    mentionQuery.value = undefined;
+    mentionPosition = undefined;
+    insertingMentions = false;
+  }
+}
+
 async function insertMentions(mentions: AgentMention[]) {
   const instance = sender;
   if (!instance || locked.value || running.value || !props.active) return;
@@ -570,7 +613,7 @@ async function clearCommandText(tokenToClear?: string) {
   }
 }
 
-defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMessage, editMessage, cancelEdit, restoreEditingDraft });
+defineExpose({ getDraft, clearDraft, clearCommandText, fillPrompt, fillQueuedMessage, editMessage, cancelEdit, restoreEditingDraft, addMentions });
 </script>
 
 <style lang="scss">

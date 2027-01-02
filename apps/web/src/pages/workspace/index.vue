@@ -111,12 +111,41 @@ const sideButtonEvents = ["mousedown", "mouseup", "auxclick"] as const;
 function preventSideButtonNavigation(event: MouseEvent) {
   if (event.button === 3 || event.button === 4) event.preventDefault();
 }
+async function addNodeMentionToAgent(event: Event) {
+  if (!props.active) return;
+  const nodeId = (event as CustomEvent<{ nodeId?: unknown }>).detail?.nodeId;
+  if (typeof nodeId !== "string" || !nodeId) return;
+  if (!agentAvailable.value) return ElMessage.warning("当前环境不支持 Agent 对话");
+  const canvas = canvasPanelRef.value;
+  const source = canvas?.mentionSource;
+  const canvasId = canvas?.canvasId || source?.currentCanvasId();
+  if (!source || !canvasId) return ElMessage.warning("请先打开画布");
+  try {
+    const mention = await source.selectCanvas(canvasId, nodeId);
+    if (!mention) return ElMessage.warning("节点已删除，请重新操作");
+    if (!agentVisible.value) {
+      agentVisible.value = true;
+      await nextTick();
+    }
+    let added = await agentPanel.value?.addMentions([mention]) ?? false;
+    if (!added) {
+      await nextTick();
+      added = await agentPanel.value?.addMentions([mention]) ?? false;
+    }
+    if (!added) ElMessage.warning("无法添加到对话框，请确认 Agent 对话框当前可用");
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "添加节点到对话失败");
+  }
+}
+
 onMounted(() => {
   anonymousData.track("workspace.canvas");
   for (const eventName of sideButtonEvents) window.addEventListener(eventName, preventSideButtonNavigation, true);
+  window.addEventListener("toonflow:add-node-mention", addNodeMentionToAgent);
 });
 onScopeDispose(() => {
   for (const eventName of sideButtonEvents) window.removeEventListener(eventName, preventSideButtonNavigation, true);
+  window.removeEventListener("toonflow:add-node-mention", addNodeMentionToAgent);
 });
 const workspaceStore = useWorkspaceStore();
 // 本工作区固定绑定自己的项目，后台运行时读写和保存不跟随当前选中的标签。

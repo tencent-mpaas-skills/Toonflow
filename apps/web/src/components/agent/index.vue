@@ -70,6 +70,7 @@ import http from "@/lib/http";
 import { beforeMemberAction } from "@/lib/memberActions";
 import { stopAgent } from "@/lib/agentControl";
 import type { AgentAutomationEntry, AgentConversation, AgentHistory, AgentMessage } from "./types";
+import type { AgentMention } from "@toonflow/contracts/agent/types";
 import type { AgentAutomation, AgentAutomationCommand, AgentEvent, AgentSubAgent } from "@toonflow/contracts/agent/types";
 import agentMenu from "./menu.vue";
 import conversation from "./conversation.vue";
@@ -317,6 +318,25 @@ function showConversation(session: AgentConversation | null, activate = true) {
   if (activate) conversationKey.value = key;
   return conversations.value[conversations.value.length - 1]!;
 }
+
+async function waitForActiveConversation() {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    if (visible.value && initialized.value && !loading.value && !historyLoading.value) {
+      const view = conversationRefs.get(conversationKey.value);
+      if (view) return view;
+    }
+    if (visible.value && !initialized.value && !loading.value && !historyLoading.value && project.value?.directory) void loadHistory(true);
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  return conversationRefs.get(conversationKey.value);
+}
+
+async function addMentions(mentions: AgentMention[]): Promise<boolean> {
+  const view = await waitForActiveConversation();
+  return view ? await view.addMentions(mentions) : false;
+}
+defineExpose({ addMentions });
 
 function setConversationRef(item: OpenConversation, instance: Element | ComponentPublicInstance | null) {
   if (!instance) { conversationRefs.delete(item.key); return; }

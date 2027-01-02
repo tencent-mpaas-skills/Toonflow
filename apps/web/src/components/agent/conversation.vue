@@ -310,6 +310,7 @@ function refreshAutomation(session: AgentConversation) {
 }
 
 defineExpose({ receiveEvent, beginProjectStop, canRefreshAutomation, refreshAutomation, openAutomations, clearCommandText: (token?: string) => input.value?.clearCommandText(token),
+  addMentions: (mentions: AgentMention[]) => input.value?.addMentions(mentions) ?? false,
   getRunId: () => runId, getSelectedModel: () => selectedModel.value,
   revealAutomationResult: (id: string) => messageView.value?.revealAutomationResult(id) });
 

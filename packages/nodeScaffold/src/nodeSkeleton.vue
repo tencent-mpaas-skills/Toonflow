@@ -19,6 +19,7 @@
         <el-dropdown-menu>
           <el-dropdown-item v-if="assetOutputs.length && saveNodeToAssets" command="saveAsset" :icon="IconLibraryPlus">保存到素材库</el-dropdown-item>
           <el-dropdown-item :divided="!!(assetOutputs.length && saveNodeToAssets)" command="rename" :icon="IconPencil">重命名</el-dropdown-item>
+          <el-dropdown-item command="mention" :icon="IconAt">添加到对话</el-dropdown-item>
           <el-dropdown-item command="copy" :icon="IconCopy">复制节点</el-dropdown-item>
           <el-dropdown-item command="duplicate" :icon="IconCopyPlus">创建副本</el-dropdown-item>
           <el-dropdown-item command="delete" :icon="IconTrash">删除节点</el-dropdown-item>
@@ -118,6 +119,13 @@
           :title="processingTask.cancelling ? '正在取消…' : '取消处理'" :aria-label="processingTask.cancelling ? '正在取消…' : '取消处理'" @click.stop="processingTask.cancel()" />
       </div>
       <div v-else-if="interactive && engaged" class="nodeActions nodrag nopan" @pointerdown.stop @mousedown.stop @dblclick.stop>
+        <el-button
+          class="mentionNodeAction"
+          :icon="IconAt"
+          text
+          title="添加到对话"
+          aria-label="将节点添加到 Agent 对话"
+          @click.stop="addToConversation" />
         <el-button
           :icon="IconRefresh"
           :loading="loading || reloading"
@@ -222,6 +230,7 @@ import {
   IconPlayerStopFilled,
   IconDots,
   IconPencil,
+  IconAt,
 } from "@tabler/icons-vue";
 import { ElCard, ElButton, ElDivider, ElDropdown, ElDropdownMenu, ElDropdownItem, ElLoading, ElMessage } from "element-plus";
 import type { DropdownInstance } from "element-plus";
@@ -619,8 +628,14 @@ const saveNodeToAssets = inject<((label: string, outputs: { label: string; outpu
 const assetOutputs = computed(() => getAssetOutputs(props));
 const clipboardAsset = computed(() => assetOutputs.value.find(({ output }) => canCopyAssetToClipboard?.(output))?.output);
 
+function addToConversation() {
+  if (!interactive.value || documentTarget.value || !nodeId) return;
+  window.dispatchEvent(new CustomEvent("toonflow:add-node-mention", { detail: { nodeId } }));
+}
+
 async function handleCommand(command: string) {
   if (!interactive.value) return;
+  if (command === "mention") addToConversation();
   if (command === "saveAsset") saveNodeToAssets?.(props.label, assetOutputs.value);
   if (command === "rename") void editLabel();
   if (command === "clipboardAsset" && copyAssetToClipboard && clipboardAsset.value && !copyingToClipboard.value) {

@@ -28,7 +28,7 @@
         tabindex="0"
         @pointerdown.stop="startInteraction($event, handle.edge)"
         @keydown="resizeWithKeyboard($event, handle.edge)" />
-      <agent v-model="visible">
+      <agent v-model="visible" ref="agentComponent">
         <template #menuActions>
           <el-button
             text
@@ -49,13 +49,15 @@
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
 import { IconLayoutSidebarRight, IconAppWindowBottomRight } from "@tabler/icons-vue";
 import agent from "@/components/agent/index.vue";
+import type { AgentMention } from "@toonflow/contracts/agent/types";
 import { titleBarHeight } from "@/lib/platform";
 
 const visible = defineModel<boolean>({ default: false });
 const emit = defineEmits<{ resize: [width: number] }>();
 // 面板传送到 body，工作区通过它量面板压住画布的范围。
 const panelElement = ref<HTMLElement>();
-defineExpose({ panelElement });
+const agentComponent = ref<InstanceType<typeof agent>>();
+defineExpose({ panelElement, addMentions: (mentions: AgentMention[]) => agentComponent.value?.addMentions(mentions) ?? false });
 const docked = ref(false);
 // 面板只在标题栏下方的区域里摆放：高度扣掉标题栏，样式里再整体下移同样的距离，下面的坐标都以这块区域为准。
 const viewport = reactive({ width: window.innerWidth, height: window.innerHeight - titleBarHeight() });

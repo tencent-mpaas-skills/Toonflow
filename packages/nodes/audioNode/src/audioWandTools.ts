@@ -30,7 +30,7 @@ export const wandAudioTools: MediaTool[] = [
     icon: IconEar,
     editor: wandToolEditor,
     sourceMimeTypes: ["audio/*"],
-    toolModel: { providerId: "tokenhubWandAudioDenoise", modelId: "wand-audio-denoise" },
+    toolModel: { providerId: "tencentTokenHub", modelId: "wand-audio-denoise" },
     description: "智能识别并消除设备底噪与环境噪声，保留并增强人声；支持选择输出封装格式、编码与采样率。",
     filterRules: filterCodecOptions,
     normalizeValues: normalizeCodec,
@@ -44,7 +44,7 @@ export const wandAudioTools: MediaTool[] = [
     icon: IconMicrophone,
     editor: wandToolEditor,
     sourceMimeTypes: ["audio/*"],
-    toolModel: { providerId: "tokenhubWandAudioSeparate", modelId: "wand-audio-separate" },
+    toolModel: { providerId: "tencentTokenHub", modelId: "wand-audio-separate" },
     description: "将音频中的人声与背景声（含伴奏）智能分离，按场景与音轨组合输出目标音频；一次任务产出一条音轨。",
     filterRules(rules: ToolFormRule[], values: Record<string, unknown>) {
       const scene = typeof values.scene === "string" ? values.scene : "Normal";

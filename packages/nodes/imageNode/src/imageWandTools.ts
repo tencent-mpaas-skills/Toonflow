@@ -16,7 +16,7 @@ export const wandImageTools: MediaTool[] = [
     label: "WAND 图像超分",
     actionLabel: "开始超分",
     icon: IconZoomScan,
-    toolModel: { providerId: "tokenhubWandImageSuperResolution", modelId: "wand-image-super-resolution" },
+    toolModel: { providerId: "tencentTokenHub", modelId: "wand-image-super-resolution" },
     description: "智能识别画面内容与轮廓并高清重建细节，将低分辨率图片放大为高分辨率；支持按倍率、固定宽高或指定长/短边超分。",
     filterRules(rules: ToolFormRule[], values: Record<string, unknown>) {
       const mode = typeof values.mode === "string" ? values.mode : "percent";
@@ -35,7 +35,7 @@ export const wandImageTools: MediaTool[] = [
     label: "WAND 大模型图像擦除 Agent",
     actionLabel: "开始擦除",
     icon: IconEraser,
-    toolModel: { providerId: "tokenhubWandImageErase", modelId: "wand-image-erase" },
+    toolModel: { providerId: "tencentTokenHub", modelId: "wand-image-erase" },
     description: "通过自然语言描述要移除的目标，由大模型自动定位、规划擦除并质检补擦，最高支持 4K；无需提供坐标或蒙版。",
     outputs: IMAGE_OUTPUT("WAND 大模型图像擦除 Agent"),
   },
@@ -45,7 +45,7 @@ export const wandImageTools: MediaTool[] = [
     label: "WAND 大模型图像美颜 Agent",
     actionLabel: "开始美颜",
     icon: IconSparkles,
-    toolModel: { providerId: "tokenhubWandImageBeauty", modelId: "wand-image-beauty" },
+    toolModel: { providerId: "tencentTokenHub", modelId: "wand-image-beauty" },
     description: "用自然语言描述美颜诉求，由大模型自动规划处理并保持五官、构图不变；适用于人像图片。",
     outputs: IMAGE_OUTPUT("WAND 大模型图像美颜 Agent"),
   },
@@ -55,7 +55,7 @@ export const wandImageTools: MediaTool[] = [
     label: "WAND AI 扩图",
     actionLabel: "开始扩图",
     icon: IconArrowsDiagonal,
-    toolModel: { providerId: "tokenhubWandImageOutpainting", modelId: "wand-image-outpainting" },
+    toolModel: { providerId: "tencentTokenHub", modelId: "wand-image-outpainting" },
     description: "以原图为参考向外扩展并自然补全边缘画面，保留原图内容；可指定目标宽高比或输出宽高（单边 128~4096，短边不超过 2048，最大 4096x2048）。",
     filterRules(rules: ToolFormRule[], values: Record<string, unknown>) {
       const toDim = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -95,7 +95,7 @@ export const wandImageTools: MediaTool[] = [
     label: "WAND AI 抠图",
     actionLabel: "开始抠图",
     icon: IconBackground,
-    toolModel: { providerId: "tokenhubWandImageCutout", modelId: "wand-image-cutout" },
+    toolModel: { providerId: "tencentTokenHub", modelId: "wand-image-cutout" },
     description: "识别主体并分离背景，输出边缘过渡自然的透明底图；提供 1.0-lite（速度最快）与 1.0-flash（质量-速度平衡）两档。",
     outputs: IMAGE_OUTPUT("WAND AI 抠图"),
   },
@@ -105,7 +105,7 @@ export const wandImageTools: MediaTool[] = [
     label: "WAND 图像修复",
     actionLabel: "开始修复",
     icon: IconWand,
-    toolModel: { providerId: "tokenhubWandImageRepair", modelId: "wand-image-repair" },
+    toolModel: { providerId: "tencentTokenHub", modelId: "wand-image-repair" },
     description: "自动检测并修复图片划痕、污渍、噪点、伪影与模糊，让受损图片自然还原；无需额外参数。",
     outputs: IMAGE_OUTPUT("WAND 图像修复"),
   },

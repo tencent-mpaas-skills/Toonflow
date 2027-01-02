@@ -87,8 +87,9 @@ import { getPlatformName } from "@toonflow/node-shared/groupNodeModels";
 import { runMediaJob } from "@toonflow/node-shared/mediaModelJob";
 import { processVideo } from "../videoProcessing";
 import mediaToolDialog from "@toonflow/node-shared/mediaToolDialog";
-import type { MediaToolContext, MediaToolResult, MediaToolRunner, MediaToolSelection } from "@toonflow/node-shared/mediaTools";
+import type { MediaTool, MediaToolContext, MediaToolResult, MediaToolRunner, MediaToolSelection } from "@toonflow/node-shared/mediaTools";
 import { videoTools, runVideoTool } from "../videoTools";
+import { wandVideoTools } from "../videoWandTools";
 import { findNodeModel, getNodeModelIdentity, useNodeAi } from "@toonflow/nodes-scaffold/nodeAi";
 
 const props = defineProps<{ file?: NodeMediaValue; src: string; disabled?: boolean }>();
@@ -255,8 +256,32 @@ async function runWandDubbing(context: MediaToolContext): Promise<MediaToolResul
   return results.map(item => ({ path: item.path, mimeType: item.mimeType, label: "配音视频" }));
 }
 
+async function runWandVideoTool(tool: MediaTool, context: MediaToolContext): Promise<MediaToolResult[]> {
+  const values = context.values;
+  if (!context.source.url || !/^video\//i.test(context.source.mimeType)) throw new Error("请选择视频素材");
+  const modelKey = typeof values.model === "string" ? values.model : "";
+  const items = await ai.getMediaModels(context.signal);
+  let choice = modelKey ? findNodeModel(items, modelKey) : undefined;
+  if (!choice && tool.toolModel) {
+    choice = items.find(item => item.type === "tool" && item.modelId === tool.toolModel!.modelId);
+  }
+  if (!choice || choice.type !== "tool") throw new Error("所选模型不存在或不是工具模型，请重新选择");
+  const other = parseOther(values.other);
+  const results = await ai.generateTool({
+    ...getNodeModelIdentity(choice),
+    directory: context.directory,
+    outputDirectory: context.outputDirectory,
+    prompt: tool.label,
+    videos: [{ path: context.source.url, mimeType: context.source.mimeType }],
+    other,
+  }, context.signal);
+  return results.map(item => ({ path: item.path, mimeType: item.mimeType, label: tool.label }));
+}
+
 const runMediaTool: MediaToolRunner = (id, context) => {
   if (id === "wandDubbing") return runWandDubbing(context);
+  const wandVideoTool = wandVideoTools.find(item => item.id === id);
+  if (wandVideoTool) return runWandVideoTool(wandVideoTool, context);
   return runVideoTool(id, context);
 };
 

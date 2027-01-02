@@ -8,6 +8,7 @@ import { renderText } from "./videoText";
 import { runPicture } from "./videoPicture";
 import { withControls } from "./videoToolMenu";
 import { wandDubbingTools } from "./videoWandDubbing";
+import { wandVideoTools } from "./videoWandTools";
 
 const videoProcessingTools = processingTools.filter(tool => !tool.sourceMimeTypes || tool.sourceMimeTypes.includes("video/*"));
 export const audioSourceTools = processingTools.filter(tool => tool.sourceMimeTypes?.includes("audio/*")).map(withControls);
@@ -26,7 +27,10 @@ const menuOrder = new Map([
   "add-subtitles", "readSubtitles", "restoreSubtitles", "cleanPlate", "alignSubtitleTiming",
   "change-volume", "add-audio-to-video", "audio-video-sync", "video-voice-changer",
 ].map((id, index) => [id, index]));
-export const videoTools: MediaTool[] = [...videoProcessingTools, ...modelVideoTools, ...wandDubbingTools].map(withControls)
+// WAND 视频工具放在更多菜单最上方，WAND AI 配音紧随其后。
+wandVideoTools.forEach((tool, index) => menuOrder.set(tool.id, index - wandVideoTools.length - 1));
+menuOrder.set("wandDubbing", -1);
+export const videoTools: MediaTool[] = [...videoProcessingTools, ...modelVideoTools, ...wandDubbingTools, ...wandVideoTools].map(withControls)
   .sort((a, b) => (menuOrder.get(a.id) ?? menuOrder.size) - (menuOrder.get(b.id) ?? menuOrder.size));
 
 export async function runVideoTool(toolId: string, context: MediaToolContext): Promise<MediaToolResult[]> {

@@ -14,6 +14,16 @@ export interface ToolField {
   required?: boolean;
 }
 
+export interface ToolFormRule {
+  field?: string;
+  type?: string;
+  title?: string;
+  value?: unknown;
+  options?: { label: string; value: unknown }[];
+  props?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
 export interface MediaTool {
   id: string;
   modelId?: string;
@@ -22,6 +32,14 @@ export interface MediaTool {
   icon?: Component;
   actionLabel?: string;
   editor?: Component;
+  /** 工具面板固定使用的平台模型标识（多租户模式由编辑器按 modelId 查找）。 */
+  toolModel?: { providerId: string; modelId: string };
+  /** 工具面板顶部说明文字。 */
+  description?: string;
+  /** 按当前参数动态过滤参数表单规则（例如按模式隐藏字段、按容器过滤编码选项）。 */
+  filterRules?: (rules: ToolFormRule[], values: Record<string, unknown>) => ToolFormRule[];
+  /** 参数变化时自动修正联动参数（例如容器变化时同步合法编码）。 */
+  normalizeValues?: (values: Record<string, unknown>) => Record<string, unknown>;
   /** 不填时直接列在“更多”菜单的第一层。 */
   group?: string;
   fields?: ToolField[];

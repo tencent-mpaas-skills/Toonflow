@@ -31,4 +31,5 @@ Thumbs.db
 *.keychain-db
 .tmp/
 .claude
-thcli-docs/
+.manifest.json
+tokenhub/

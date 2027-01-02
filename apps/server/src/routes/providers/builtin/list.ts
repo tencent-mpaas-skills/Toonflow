@@ -8,13 +8,5 @@ const inputSchema = u.builtinProvider.listSchema;
 export default Router().get("/", validateFields(inputSchema.shape, "query"), async (req, res) => {
   u.mcpControl.assertAppRequest(req);
   const { kind } = inputSchema.parse(req.query);
-  const controller = new AbortController();
-  res.set("Cache-Control", "no-store");
-  const abort = () => controller.abort();
-  res.on("close", abort);
-  try {
-    const data = await u.channel.getChannel().getVendors(kind, { signal: controller.signal });
-    res.json(success(data));
-  } finally { res.off("close", abort); }
+  res.set("Cache-Control", "no-store").json(success(u.builtinProvider.getLocalVendors(kind)));
 });
-

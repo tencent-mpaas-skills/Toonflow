@@ -1,13 +1,54 @@
 import { z } from "zod";
 import { getChannel } from "@/utils/channel";
-import type { VendorKind } from "@/utils/channel/types";
+import type { Vendor, VendorKind } from "@/utils/channel/types";
 import { validateMediaProviderSource, validateTextProviderSource } from "@/utils/media/provider";
 
 export const listSchema = z.strictObject({ kind: z.enum(["language", "media"]) });
 export const sourceSchema = listSchema.extend({ id: z.string().max(96).regex(/^[a-z][a-zA-Z0-9]*$/) });
 
-export async function getSource(id: string, kind: VendorKind, signal?: AbortSignal) {
-  const { source } = await getChannel().getVendorSource(id, kind, { signal });
+const tencentTokenHubSource = `const rules = [
+  {
+    type: "input",
+    field: "apiKey" as const,
+    title: "API Key",
+    value: "",
+    props: { type: "password", showPassword: true, autocomplete: "off" },
+  },
+];
+
+export default {
+  id: "tencentTokenHub" as const,
+  label: "Tencent TokenHub",
+  version: "1.0.0",
+  apiUrl: "https://tokenhub.tencentmaas.com/v1",
+  protocol: "openai-completions",
+  readme: "腾讯云大模型服务平台 TokenHub，兼容 OpenAI 协议。填写 API Key 后点击「获取模型」，将调用 /models 动态获取文本模型，并填充上下文窗口与最大输出 Token。",
+  rules,
+  models: [],
+} satisfies ProviderDefinition<typeof rules>;
+`;
+
+const localVendors: Record<VendorKind, Vendor[]> = {
+  language: [{
+    id: "tencentTokenHub",
+    name: "Tencent TokenHub",
+    description: "腾讯云 TokenHub 大模型服务平台，兼容 OpenAI 协议，支持调用 /models 动态获取文本模型列表。",
+    updateTime: 1798761600000,
+    version: "1.0.0",
+  }],
+  media: [],
+};
+
+const localSources: Record<VendorKind, Record<string, string>> = {
+  language: { tencentTokenHub: tencentTokenHubSource },
+  media: {},
+};
+
+export function getLocalVendors(kind: VendorKind): Vendor[] {
+  return localVendors[kind] ?? [];
+}
+
+function describeSource(id: string, kind: VendorKind, source: string) {
   // ACT: 在线源码只做 AST 校验，用户安装后才沿已有供应商运行入口加载。
   const parsed = kind === "language" ? validateTextProviderSource(source) : validateMediaProviderSource(source);
   if (parsed.id !== id || id.toLowerCase() === "toonflow") {
@@ -18,4 +59,11 @@ export async function getSource(id: string, kind: VendorKind, signal?: AbortSign
     return { source, provider: { ...metadata, ...configuration } };
   }
   return { source, provider: parsed };
+}
+
+export async function getSource(id: string, kind: VendorKind, signal?: AbortSignal) {
+  const local = localSources[kind]?.[id];
+  if (local) return describeSource(id, kind, local);
+  const { source } = await getChannel().getVendorSource(id, kind, { signal });
+  return describeSource(id, kind, source);
 }
